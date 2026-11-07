@@ -1461,6 +1461,65 @@ items at the [end](#open-items)):
   last checkpoint. The smoke run's GPU memory was not recorded; the full run's first log lines
   give it.
 
+## D-054: GR00T's first closed-loop test: drifting relative arm targets, and the evaluation loop's sun (2026-11-07)
+
+- **What:**
+  - **First closed-loop result:** run 1's checkpoint 18,000 (D-053) on validation layouts
+    40000-40255 (cluster job 6100921: an L40S, code 2bfb33a, 32 robots per batch, 15 steps of
+    each 30-step chunk executed, 591 ms per call): 1 success in 256 (0.4%, 95% CI 0.1-2.2%). Of
+    the rest, 237 ran out of time, never having a palm within 12 cm of the target, and 18 pushed
+    or dropped an object. Its open-loop action error was small (MSE 0.0021).
+  - **The evaluation loop lit the scenes wrongly.** The renderer turned each scene by its
+    `scene_yaw` under one sun from -x (D-043). The loop instead turned the sun by +`scene_yaw`
+    (the opposite way) and lit a whole batch with its first episode's sun. Now each episode's
+    camera is rendered under its own sun, turned by -`scene_yaw`: one render per robot, since
+    Newton has one sun. The first live frame now differs from the training video's first frame
+    by 1.0-1.8 grey levels on average (8 episodes), the video compression's own noise, against
+    11-40 before (6 of the 8 were recorded). The 1/256 above was measured with the wrong light.
+  - **Diagnosis** (validation layouts 40000-40007 on the workstation, the policy's inputs and
+    outputs saved with `scripts/vla_eval.py --dump`):
+    - **The loop feeds the model correctly.** At the first call the live joint state equals the
+      dataset's, and the first chunk is as close to the expert's with live inputs as with the
+      training video's frame and state (arm RMS error 0.015 rad, walking commands 0.04, either
+      way).
+    - **The robot walks to the table.** 6 of 8 stop within 3-9 cm of where the expert stood
+      when it began to raise its arm; 2 stop on the other side of the object.
+    - **Then it stands still, because the arms drift.** GR00T's built-in G1 config predicts
+      both arms relative to their measured positions at each call. Each prediction is off by
+      about 0.02 rad in a consistent direction, and the next call starts from where the arm
+      ended up, so the errors add up. The arms are 0.2 rad from the expert's pose (which barely
+      changes before the raise) after 3 s and 1-1.8 rad after 29 s, the same way in every
+      episode. The open-loop test starts every prediction from the recorded state, so it cannot
+      show this. In arm poses never seen in training, the model does not ask for the reach: in
+      7 of 8 episodes no call asked for more than 0.2 rad of arm motion in 30 s, and executing
+      29 of each 30 steps changed nothing.
+    - **The moment to reach is hard to tell, even on training frames.** On the expert's own
+      frames 0.1 s before it raised its arm, 7 of 24 samples (3 per episode) predict the raise;
+      0.5 s before, while the expert still waited, 6 of 24 do. The expert lines up in steps
+      (0.15 rad/s turns, then 1 s still, until within 5 cm and 0.08 rad), so the frames before
+      the reach look alike.
+  - **Arm-hold test** (`--arm-hold 0.1`, a diagnostic: the arms keep their last targets unless
+    a chunk moves an arm target more than 0.1 rad from them), validation layouts 40000-40015,
+    the same checkpoint, the fixed lighting, code 39115a3: 2 successes in 16 with the hold
+    (3-36%) against 0 without. A palm reached the target in at least 8 episodes with the hold (2
+    successes, 6 missed grasps) and in none without: 8 against 0 on the same layouts, p = 0.008
+    (sign test). A first run of the hold with uncommitted code gave 4 of 16.
+  - **Run 2:** run 1's data and settings (D-053) with absolute arm targets.
+    `scripts/groot_g1_absolute_arms.py` changes GR00T's `unitree_g1` config before training
+    (both arms absolute; the hands, waist, pelvis height and walking commands already were) and
+    keeps the model's G1 slot. GR00T saves the setting in each checkpoint, so its policy server
+    decodes the arms the same way. Run 1's checkpoint 18,000 is evaluated again on the same 256
+    validation layouts with the fixed lighting, as run 2's baseline. The planned run on training
+    set v2 waits for this result.
+- **Why:** an absolute target cannot add up: a held pose is one fixed number. The hold test
+  shows the drift's effect without retraining, but it is a patch that also blocks arm
+  corrections under 0.1 rad, which the fine grasp phases need, so only retrained models are
+  reported as results. Run 2 keeps v1's data so that it differs from run 1 only in the arms.
+- **Cost:** one more fine-tune (6-8 h on an L40S at run 1's settings, D-053) and a 30-minute
+  evaluation. The lining-up pauses stay in the data; if run 2 still stands at the table, the
+  next change removes the expert's still frames from the export, which needs no new rendering.
+  Files: [results/stage4/closed_loop/](../results/stage4/closed_loop/).
+
 ## Open items
 
 - The stage 1 design ([STAGE1_DESIGN.md](STAGE1_DESIGN.md)) was accepted on 2026-10-29

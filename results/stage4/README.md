@@ -83,3 +83,25 @@ Files: [judge/replay50-val-v1.json](judge/replay50-val-v1.json),
 [judge/replay25mean-val-v1.json](judge/replay25mean-val-v1.json),
 [judge/replay-check-val-v1.json](judge/replay-check-val-v1.json) (the three loop runs record one
 uncommitted file, docs/STAGE4_DESIGN.md, text only).
+
+## First closed-loop test of GR00T (D-054)
+
+Run 1's checkpoint 18,000 driving our controller from the head camera, judged by the shared
+judge, 15 steps of each 30-step chunk executed:
+
+| Test | Layouts | Success | 95% CI | Notes |
+|---|---|---:|---|---|
+| cluster, old lighting | validation 40000-40255 | 1 of 256 | 0.1-2.2% | 237 never reached the object |
+| workstation, fixed lighting | validation 40000-40015 | 0 of 16 | 0-19% | all 16 never reached it |
+| the same, arms held unless asked to move (diagnostic) | validation 40000-40015 | 2 of 16 | 3-36% | a palm reached the target in 8 |
+
+The evaluation loop lit the scenes with the sun turned the wrong way, and a whole batch with its
+first episode's sun; it now renders each robot's camera under its own sun and matches the
+training video to within its compression noise. The main failure is elsewhere: GR00T's built-in
+G1 setup predicts the arms relative to where they are, its small errors add up from call to call,
+and within 30 s the arms drift 1-1.8 rad from the expert's pose; the robot reaches the table and
+then never starts reaching. Holding the arms still unless the model asks for a real move lets it
+reach, so run 2 trains with absolute arm targets. Files:
+[closed_loop/run1-ck18000-val-oldlight.json](closed_loop/run1-ck18000-val-oldlight.json),
+[closed_loop/run1-ck18000-val16-nohold.json](closed_loop/run1-ck18000-val16-nohold.json),
+[closed_loop/run1-ck18000-val16-armhold.json](closed_loop/run1-ck18000-val16-armhold.json).
