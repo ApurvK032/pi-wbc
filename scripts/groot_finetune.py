@@ -30,7 +30,8 @@ def main() -> None:
         "--modality-config",
         type=Path,
         default=None,
-        help="file registering a NEW_EMBODIMENT config",
+        help="a module imported before GR00T builds its config, to register or change an "
+        "embodiment config (scripts/groot_g1_absolute_arms.py)",
     )
     parser.add_argument("--output", type=Path, required=True)
     parser.add_argument("--max-steps", type=int, default=10000)
