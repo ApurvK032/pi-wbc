@@ -57,6 +57,21 @@ parser.add_argument("--low-level", choices=["ours", "nvidia"], default="ours",
 parser.add_argument("--nvidia-policy-dir", type=Path, default=Path("third_party/gr00t_wbc/policy"))
 parser.add_argument("--run", type=Path, default=Path(RUN), help="controller run folder")
 parser.add_argument("--out", type=Path, required=True)
+parser.add_argument(
+    "--dump",
+    type=Path,
+    default=None,
+    help="save every policy call's state and actions (and the first calls' "
+    "images) here, one .npz per batch, to compare with the dataset",
+)
+parser.add_argument("--dump-images", type=int, default=3, help="policy calls with images saved")
+parser.add_argument(
+    "--arm-hold",
+    type=float,
+    default=0.0,
+    help="diagnostic: >0 keeps the arms' last targets when no arm target in a chunk moves "
+    "farther than this (rad) from them",
+)
 add_launcher_args(parser)
 args, overrides = parser.parse_known_args()
 
@@ -263,12 +278,15 @@ def main() -> None:
             policy.reset(seeds_p)
             looks = [A.sample_look(s, args.render_seed) for s in seeds_p]
             looks_out.set_looks(looks)
-            # the sun: the first episode's height, its scene turn as the direction (from -x)
-            e = math.radians(A.SUN_ELEVATIONS_DEG[looks[0].sun_elevation])
-            az = looks[0].scene_yaw
-            d = np.array([[math.cos(e) * math.cos(az), math.cos(e) * math.sin(az),
-                           -math.sin(e)]], dtype=np.float32)  # fmt: skip
-            looks_out.ctx.lights_orientation.assign(d)
+            # the sun: the renderer turned each scene by its scene_yaw under one sun from -x
+            # (D-043), so seen from the unturned scene the light comes from -x turned by
+            # -scene_yaw. Newton has one sun: each episode's camera is rendered with its own.
+            suns = []
+            for x in looks[:m]:
+                e = math.radians(A.SUN_ELEVATIONS_DEG[x.sun_elevation])
+                az = -x.scene_yaw
+                suns.append(np.array([[math.cos(e) * math.cos(az), math.cos(e) * math.sin(az),
+                                       -math.sin(e)]], dtype=np.float32))  # fmt: skip
 
             def place(asset, xyz):
                 pose = torch.cat([torch.as_tensor(xyz, device=dev, dtype=torch.float32),
@@ -290,6 +308,8 @@ def main() -> None:
             chunk = None
             t = 0.0
             calls, call_s = 0, 0.0
+            held_calls = 0
+            dump = collections.defaultdict(list)
             with torch.no_grad():
                 for k in range(max_frames):
                     if k % args.execute == 0:  # render, ask the policy
@@ -297,14 +317,36 @@ def main() -> None:
                         quat_t = tt(robot.data.body_quat_w)[:, torso]
                         pos, quat = A.camera_poses(root[:, torso], quat_t, shift, tilt)
                         cam.set_world_poses(pos, quat, convention="world")
-                        cam.update(1.0 / FPS, force_recompute=True)
-                        rgb = A.apply_light(tt(cam.data.output["rgb"])[..., :3], gain, tint)
+                        views = []
+                        for i, sun in enumerate(suns):  # one render per episode's sun
+                            looks_out.ctx.lights_orientation.assign(sun)
+                            cam.update(1.0 / FPS, force_recompute=True)
+                            views.append(tt(cam.data.output["rgb"])[i, ..., :3].clone())
+                        views += [views[0]] * (n - m)
+                        rgb = A.apply_light(torch.stack(views), gain, tint)
                         images = rgb.cpu().numpy()
                         state = tt(robot.data.joint_pos)[:, joint_ids].cpu().numpy()
                         tc = time.perf_counter()
                         chunk = policy.act(images, state, texts, k, args.execute + 1)
                         call_s += time.perf_counter() - tc
                         calls += 1
+                        if args.dump is not None:
+                            dump["frame"].append(k)
+                            dump["state"].append(state[:m])
+                            dump["chunk"].append(np.asarray(chunk[:m]))
+                            dump["pelvis"].append(
+                                tt(robot.data.root_pos_w)[:m].cpu().numpy()
+                                - origins[:m].cpu().numpy()
+                            )
+                            if len(dump["images"]) < args.dump_images:
+                                dump["images"].append(images[:m])
+                        if args.arm_hold > 0:  # keep the arms still unless asked to move
+                            chunk = np.array(chunk)
+                            held = hl.arm_hand[:, arm_hand_cols[:14]].cpu().numpy()
+                            move = np.abs(chunk[:, :, :14] - held[:, None]).max(axis=(1, 2))
+                            still = move < args.arm_hold
+                            chunk[still, :, :14] = held[still, None]
+                            held_calls += int(still[:m].sum())
                         if args.gif is not None:
                             for i in range(m):
                                 if not judge.done[i]:
@@ -328,11 +370,18 @@ def main() -> None:
                     if judge.done[:m].all():
                         break
             judge.finish(t, "time limit")
+            if args.dump is not None:
+                args.dump.mkdir(parents=True, exist_ok=True)
+                arrays = {k: np.stack(v) for k, v in dump.items() if v}
+                np.savez_compressed(args.dump / f"batch-{seeds[0]}.npz", seeds=np.array(seeds),
+                                    execute=args.execute, **arrays)  # fmt: skip
             for i in range(m):
                 r = judge.result(i)
                 results.append({"seed": seeds[i], "instruction": texts[i], **r})
                 print(f"[vla] seed {seeds[i]}: {r['label']:13s} at {r['time_s']:5.1f} s "
                       f"({r['ended_by']}) '{texts[i]}'", flush=True)  # fmt: skip
+            if args.arm_hold > 0:
+                print(f"[vla] arms held in {held_calls} of {calls * m} episode calls", flush=True)
             print(f"[vla] batch: {calls} policy calls, {1000 * call_s / max(calls, 1):.0f} ms each",
                   flush=True)  # fmt: skip
         wall = time.perf_counter() - t0
@@ -347,7 +396,7 @@ def main() -> None:
             "between": args.between,
             "server": None if args.policy == "replay" else f"{args.host}:{args.port}",
             "controller_run": str(args.run), "low_level": args.low_level,
-            "execute_frames": args.execute,
+            "execute_frames": args.execute, "arm_hold": args.arm_hold,
             "max_s": args.max_s, "judge": judge_params.__dict__,
             "render_seed": args.render_seed, "episodes": len(results), "success": ok,
             "success_ci95": [lo, hi], "labels": labels, "results": results,
