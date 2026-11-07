@@ -1430,7 +1430,9 @@ items at the [end](#open-items)):
   4.5 s longer, and the evaluation loop reads the scene at every control step instead of every
   frame. The expert's success rates (D-041, D-046) stay as they were measured, under its own
   rule; on every episode the recordings can show, the two rules agree. Three of the replays
-  record one uncommitted file (docs/STAGE4_DESIGN.md, text). Not rerun: D-048's NVIDIA replays.
+  record one uncommitted file (docs/STAGE4_DESIGN.md, text). D-048's NVIDIA replays
+  under the judge (run afterwards, 2bfb33a): 235 of 241 at 50 Hz, 175 at 25 Hz held (63 against
+  3, p = 1e-15), as before (233, 173).
 
 ## D-053: GR00T N1.6's first fine-tune: the smoke run, and the first full run's settings (2026-11-04)
 

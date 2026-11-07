@@ -72,8 +72,11 @@ D-048 found, and averaging recovers most of that. The evaluation loop and the re
 judged alike, agree within noise (33 episodes against 35, p = 0.90): the loop adds no loss. Two
 runs of the same commands still end differently on many single episodes (68 of 241 between the
 loop and the check; Newton on the GPU does not repeat runs), so only paired totals are
-compared. The stage 3 column comes from separate runs, not only another rule. Not rerun yet:
-D-048's NVIDIA replays.
+compared. The stage 3 column comes from separate runs, not only another rule. NVIDIA's recorded commands
+(D-046; 241 of its matched set's episodes) under the judge: 235 (97.5%, 94.7-98.9%) at 50 Hz and
+175 (72.6%, 66.7-77.9%) at 25 Hz held, 63 episodes against 3 (p = 1e-15); stage 3's rule gave 233
+and 173 ([judge/nv-replay50-train-v1.json](judge/nv-replay50-train-v1.json),
+[judge/nv-replay25-train-v1.json](judge/nv-replay25-train-v1.json)).
 
 Files: [judge/replay50-val-v1.json](judge/replay50-val-v1.json),
 [judge/replay25-val-v1.json](judge/replay25-val-v1.json),
