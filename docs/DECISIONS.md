@@ -1520,6 +1520,89 @@ items at the [end](#open-items)):
   next change removes the expert's still frames from the export, which needs no new rendering.
   Files: [results/stage4/closed_loop/](../results/stage4/closed_loop/).
 
+## D-055: Run 2 hung when the cluster's home directory filled up, and was resumed from checkpoint 4,000 (2026-11-09; written up 2026-12-11)
+
+- **What:** run 2's first job (cluster job 6188916: an L40S, code a47ed53) saved checkpoints
+  2,000 and 4,000 in about 1 h 10 min, then wrote nothing more and held its GPU until the 24 h
+  limit. The cause was storage: checkpoint 4,000 (about 22 GB) filled the cluster's home
+  directory, and no later write went through. Four jobs submitted afterwards (6397279, 6397284,
+  6397420, 6397421) failed within 4 s with exit code 0:53 and no log file, because their output
+  files could not be created. After about 99 GB were deleted, the same command resumed from
+  checkpoint 4,000 (job 6397869: an L40S, 8 h limit, 96 GB of memory) and finished: 16,000 steps
+  in 4 h 48 min (0.93 steps per second), peak GPU memory 39.15 GiB, final loss about 0.005.
+  Deleted on the cluster: the smoke run's output (31 GB), run 1's checkpoint 20,000 (23 GB), the
+  optimizer state of run 1's checkpoint 18,000 (13 GB), run 1's second copy of its final weights
+  (9.8 GB) and run 2's checkpoint 2,000 (22 GB). The workstation keeps the weights of both of
+  run 1's checkpoints and the smoke run's final weights, each checked against the cluster's
+  SHA-256 list before anything was deleted; the optimizer states and run 2's checkpoint 2,000
+  are gone.
+- **Why:** two wrong causes came first. Memory: the hung job had peaked at 58.8 GiB of its
+  64 GiB, but run 1 had reached its full 64 GiB and finished. A faulty node: the hang and the
+  first two failures were on one node, but the next two failed the same way on another. Then a
+  one-line write on a login node answered "Disk quota exceeded". Nothing had pointed at
+  storage: the job's log ends at the step-4,000 save with no error, the quota tool reports no
+  limit for the home directory, and the group's storage showed 53% of its bytes and 75% of its
+  files in use. The home directory held 189 GiB when it was full.
+- **Cost:** about 23 h of an L40S held idle, and a day and a half between the hang (2026-11-07,
+  15:38) and the resume (2026-11-09, 04:20). Run 1 can no longer be resumed, and its checkpoint
+  20,000 exists only on the workstation. The resume asked for 8 h, not 24, so that a second
+  hang would have cost less. Not done yet: GR00T's outputs still go to the home directory;
+  before the next fine-tune they move to the group's storage, and the job checks at its start
+  that it can write there. The first job's log was not copied to the workstation; its times
+  above are from the cluster's job records, read at the time.
+
+## D-056: Run 2: absolute arm targets end the drift, and checkpoint 20,000 solves 69.5% of the test layouts (2026-11-12; written up 2026-12-11)
+
+- **What:**
+  - **Run 2** (planned in D-054): run 1's data (training set v1 at 50 fps, 1,000 episodes) and
+    settings (D-053: batch 64, 20,000 steps), with both arms predicted as absolute joint targets
+    (`scripts/groot_g1_absolute_arms.py`). The saved processor config lists all seven
+    `unitree_g1` action groups as absolute (read in checkpoints 2,000 and 4,000 on the cluster
+    and in checkpoint 20,000 on the workstation).
+  - **Validation layouts 40000-40255** (256 episodes each; an L40S, code a47ed53 with D-054's
+    lighting fix, 32 robots per batch, 15 steps of each 30-step chunk executed, the shared judge
+    of D-052):
+
+    | Model | Success | 95% CI | Out of time (`timed_out`) |
+    |---|---:|---|---:|
+    | run 1, checkpoint 18,000 (relative arms) | 0 of 256 | 0.0-1.5% | 244 |
+    | run 2, checkpoint 18,000 | 156 of 256 (60.9%) | 54.8-66.7% | 34 |
+    | run 2, checkpoint 20,000 | 173 of 256 (67.6%) | 61.6-73.0% | 23 |
+
+    Run 2's checkpoint 4,000, tested on the first 32 of these layouts before the resume deleted
+    it (D-055): 6 of 32 (18.8%, 8.9-35.3%); checkpoints 18,000 and 20,000 solve 24 and 25 of the
+    same 32.
+  - **Checkpoint 20,000 is stage 4's GR00T model.** It is the end of the training schedule and
+    has the higher validation count, but the two checkpoints are not shown to differ: paired on
+    the 256 layouts, 55 are solved only by checkpoint 20,000 and 38 only by 18,000 (p = 0.10,
+    sign test). The choice was made on validation, before the test run.
+  - **Test layouts 60384-60767** (384 episodes, run once: cluster job 7007081, the same
+    settings): **267 of 384 (69.5%, 95% CI 64.8-73.9%)**. The 117 failures: 48 `knocked_other`,
+    32 `timed_out`, 18 `knocked`, 13 `missed_grasp`, 5 `dropped`, 1 `wrong_bin`. Cans and
+    bottles are solved alike (70% and 69%). No episode of run 2 ended in a fall (928 episodes
+    over the four runs). The scripted expert solved 94.8% of the same layouts (D-041).
+- **Why:** the drift of D-054 was run 1's whole failure. With the lighting fixed, run 1 still
+  solves none of the 256 layouts (244 run out of time), and the same data and settings with
+  absolute arm targets solve six in ten at the same checkpoint. The validation and test rates
+  of checkpoint 20,000 agree (67.6% and 69.5%), so choosing between two checkpoints on
+  validation did not inflate the reported number.
+- **Cost:**
+  - One training run: one seed and one dataset size. The run on training set v2 (2,000
+    episodes) has not been made.
+  - The test layouts have now been used once for this model; nothing is tuned against them.
+  - The expert's 94.8% predates D-042's start at rest and uses the expert's own stopping rule.
+    The layout-by-layout comparison waits for the expert's rerun on these layouts under the
+    shared judge (design section 6).
+  - The failure labels are the judge's alone, and none of GR00T's failures has been checked
+    against a recording. The judge cannot tell a neighbour pushed aside from the wrong object
+    picked up (both end the episode as `knocked_other`), nor a target never reached from one
+    still in the hand at 60 s (both `timed_out`). Stage 5's attribution needs those splits.
+  - The evaluations ran on the cluster without recordings, so there is no GIF of GR00T solving
+    the task yet.
+  - Compute: 6 h of an L40S for training (besides D-055's idle day) and about 2.5 h for the
+    five evaluations.
+  Files: [results/stage4/closed_loop/](../results/stage4/closed_loop/).
+
 ## Open items
 
 - The stage 1 design ([STAGE1_DESIGN.md](STAGE1_DESIGN.md)) was accepted on 2026-10-29

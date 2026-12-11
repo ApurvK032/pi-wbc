@@ -3,6 +3,11 @@
 Drafted 2026-11-04 from what stage 3 left ready. Nothing here is decided until it is
 accepted; each choice below becomes a D-NNN entry then.
 
+**Since the draft (2026-12-11):** what was run is in D-052 to D-056. The first fine-tune, under
+GR00T's built-in `UNITREE_G1` setup, failed in closed loop because its relative arm targets
+drift (D-054). Run 2 predicts absolute arm targets and solves 69.5% of the test layouts
+(D-056); it is stage 4's GR00T model so far. The sections below are the plan as drafted.
+
 ## 1. Goal and finish line
 
 A VLA reads the head camera and the instruction and sends the task's commands (arm and hand
