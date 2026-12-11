@@ -1430,7 +1430,9 @@ items at the [end](#open-items)):
   4.5 s longer, and the evaluation loop reads the scene at every control step instead of every
   frame. The expert's success rates (D-041, D-046) stay as they were measured, under its own
   rule; on every episode the recordings can show, the two rules agree. Three of the replays
-  record one uncommitted file (docs/STAGE4_DESIGN.md, text). Not rerun: D-048's NVIDIA replays.
+  record one uncommitted file (docs/STAGE4_DESIGN.md, text). D-048's NVIDIA replays
+  under the judge (run afterwards, 2bfb33a): 235 of 241 at 50 Hz, 175 at 25 Hz held (63 against
+  3, p = 1e-15), as before (233, 173).
 
 ## D-053: GR00T N1.6's first fine-tune: the smoke run, and the first full run's settings (2026-11-04)
 
@@ -1458,6 +1460,148 @@ items at the [end](#open-items)):
   afterwards; if its action error is still falling at the end, a second job resumes from the
   last checkpoint. The smoke run's GPU memory was not recorded; the full run's first log lines
   give it.
+
+## D-054: GR00T's first closed-loop test: drifting relative arm targets, and the evaluation loop's sun (2026-11-07)
+
+- **What:**
+  - **First closed-loop result:** run 1's checkpoint 18,000 (D-053) on validation layouts
+    40000-40255 (cluster job 6100921: an L40S, code 2bfb33a, 32 robots per batch, 15 steps of
+    each 30-step chunk executed, 591 ms per call): 1 success in 256 (0.4%, 95% CI 0.1-2.2%). Of
+    the rest, 237 ran out of time, never having a palm within 12 cm of the target, and 18 pushed
+    or dropped an object. Its open-loop action error was small (MSE 0.0021).
+  - **The evaluation loop lit the scenes wrongly.** The renderer turned each scene by its
+    `scene_yaw` under one sun from -x (D-043). The loop instead turned the sun by +`scene_yaw`
+    (the opposite way) and lit a whole batch with its first episode's sun. Now each episode's
+    camera is rendered under its own sun, turned by -`scene_yaw`: one render per robot, since
+    Newton has one sun. The first live frame now differs from the training video's first frame
+    by 1.0-1.8 grey levels on average (8 episodes), the video compression's own noise, against
+    11-40 before (6 of the 8 were recorded). The 1/256 above was measured with the wrong light.
+  - **Diagnosis** (validation layouts 40000-40007 on the workstation, the policy's inputs and
+    outputs saved with `scripts/vla_eval.py --dump`):
+    - **The loop feeds the model correctly.** At the first call the live joint state equals the
+      dataset's, and the first chunk is as close to the expert's with live inputs as with the
+      training video's frame and state (arm RMS error 0.015 rad, walking commands 0.04, either
+      way).
+    - **The robot walks to the table.** 6 of 8 stop within 3-9 cm of where the expert stood
+      when it began to raise its arm; 2 stop on the other side of the object.
+    - **Then it stands still, because the arms drift.** GR00T's built-in G1 config predicts
+      both arms relative to their measured positions at each call. Each prediction is off by
+      about 0.02 rad in a consistent direction, and the next call starts from where the arm
+      ended up, so the errors add up. The arms are 0.2 rad from the expert's pose (which barely
+      changes before the raise) after 3 s and 1-1.8 rad after 29 s, the same way in every
+      episode. The open-loop test starts every prediction from the recorded state, so it cannot
+      show this. In arm poses never seen in training, the model does not ask for the reach: in
+      7 of 8 episodes no call asked for more than 0.2 rad of arm motion in 30 s, and executing
+      29 of each 30 steps changed nothing.
+    - **The moment to reach is hard to tell, even on training frames.** On the expert's own
+      frames 0.1 s before it raised its arm, 7 of 24 samples (3 per episode) predict the raise;
+      0.5 s before, while the expert still waited, 6 of 24 do. The expert lines up in steps
+      (0.15 rad/s turns, then 1 s still, until within 5 cm and 0.08 rad), so the frames before
+      the reach look alike.
+  - **Arm-hold test** (`--arm-hold 0.1`, a diagnostic: the arms keep their last targets unless
+    a chunk moves an arm target more than 0.1 rad from them), validation layouts 40000-40015,
+    the same checkpoint, the fixed lighting, code 39115a3: 2 successes in 16 with the hold
+    (3-36%) against 0 without. A palm reached the target in at least 8 episodes with the hold (2
+    successes, 6 missed grasps) and in none without: 8 against 0 on the same layouts, p = 0.008
+    (sign test). A first run of the hold with uncommitted code gave 4 of 16.
+  - **Run 2:** run 1's data and settings (D-053) with absolute arm targets.
+    `scripts/groot_g1_absolute_arms.py` changes GR00T's `unitree_g1` config before training
+    (both arms absolute; the hands, waist, pelvis height and walking commands already were) and
+    keeps the model's G1 slot. GR00T saves the setting in each checkpoint, so its policy server
+    decodes the arms the same way. Run 1's checkpoint 18,000 is evaluated again on the same 256
+    validation layouts with the fixed lighting, as run 2's baseline. The planned run on training
+    set v2 waits for this result.
+- **Why:** an absolute target cannot add up: a held pose is one fixed number. The hold test
+  shows the drift's effect without retraining, but it is a patch that also blocks arm
+  corrections under 0.1 rad, which the fine grasp phases need, so only retrained models are
+  reported as results. Run 2 keeps v1's data so that it differs from run 1 only in the arms.
+- **Cost:** one more fine-tune (6-8 h on an L40S at run 1's settings, D-053) and a 30-minute
+  evaluation. The lining-up pauses stay in the data; if run 2 still stands at the table, the
+  next change removes the expert's still frames from the export, which needs no new rendering.
+  Files: [results/stage4/closed_loop/](../results/stage4/closed_loop/).
+
+## D-055: Run 2 hung when the cluster's home directory filled up, and was resumed from checkpoint 4,000 (2026-11-09; written up 2026-12-11)
+
+- **What:** run 2's first job (cluster job 6188916: an L40S, code a47ed53) saved checkpoints
+  2,000 and 4,000 in about 1 h 10 min, then wrote nothing more and held its GPU until the 24 h
+  limit. The cause was storage: checkpoint 4,000 (about 22 GB) filled the cluster's home
+  directory, and no later write went through. Four jobs submitted afterwards (6397279, 6397284,
+  6397420, 6397421) failed within 4 s with exit code 0:53 and no log file, because their output
+  files could not be created. After about 99 GB were deleted, the same command resumed from
+  checkpoint 4,000 (job 6397869: an L40S, 8 h limit, 96 GB of memory) and finished: 16,000 steps
+  in 4 h 48 min (0.93 steps per second), peak GPU memory 39.15 GiB, final loss about 0.005.
+  Deleted on the cluster: the smoke run's output (31 GB), run 1's checkpoint 20,000 (23 GB), the
+  optimizer state of run 1's checkpoint 18,000 (13 GB), run 1's second copy of its final weights
+  (9.8 GB) and run 2's checkpoint 2,000 (22 GB). The workstation keeps the weights of both of
+  run 1's checkpoints and the smoke run's final weights, each checked against the cluster's
+  SHA-256 list before anything was deleted; the optimizer states and run 2's checkpoint 2,000
+  are gone.
+- **Why:** two wrong causes came first. Memory: the hung job had peaked at 58.8 GiB of its
+  64 GiB, but run 1 had reached its full 64 GiB and finished. A faulty node: the hang and the
+  first two failures were on one node, but the next two failed the same way on another. Then a
+  one-line write on a login node answered "Disk quota exceeded". Nothing had pointed at
+  storage: the job's log ends at the step-4,000 save with no error, the quota tool reports no
+  limit for the home directory, and the group's storage showed 53% of its bytes and 75% of its
+  files in use. The home directory held 189 GiB when it was full.
+- **Cost:** about 23 h of an L40S held idle, and a day and a half between the hang (2026-11-07,
+  15:38) and the resume (2026-11-09, 04:20). Run 1 can no longer be resumed, and its checkpoint
+  20,000 exists only on the workstation. The resume asked for 8 h, not 24, so that a second
+  hang would have cost less. Not done yet: GR00T's outputs still go to the home directory;
+  before the next fine-tune they move to the group's storage, and the job checks at its start
+  that it can write there. The first job's log was not copied to the workstation; its times
+  above are from the cluster's job records, read at the time.
+
+## D-056: Run 2: absolute arm targets end the drift, and checkpoint 20,000 solves 69.5% of the test layouts (2026-11-12; written up 2026-12-11)
+
+- **What:**
+  - **Run 2** (planned in D-054): run 1's data (training set v1 at 50 fps, 1,000 episodes) and
+    settings (D-053: batch 64, 20,000 steps), with both arms predicted as absolute joint targets
+    (`scripts/groot_g1_absolute_arms.py`). The saved processor config lists all seven
+    `unitree_g1` action groups as absolute (read in checkpoints 2,000 and 4,000 on the cluster
+    and in checkpoint 20,000 on the workstation).
+  - **Validation layouts 40000-40255** (256 episodes each; an L40S, code a47ed53 with D-054's
+    lighting fix, 32 robots per batch, 15 steps of each 30-step chunk executed, the shared judge
+    of D-052):
+
+    | Model | Success | 95% CI | Out of time (`timed_out`) |
+    |---|---:|---|---:|
+    | run 1, checkpoint 18,000 (relative arms) | 0 of 256 | 0.0-1.5% | 244 |
+    | run 2, checkpoint 18,000 | 156 of 256 (60.9%) | 54.8-66.7% | 34 |
+    | run 2, checkpoint 20,000 | 173 of 256 (67.6%) | 61.6-73.0% | 23 |
+
+    Run 2's checkpoint 4,000, tested on the first 32 of these layouts before the resume deleted
+    it (D-055): 6 of 32 (18.8%, 8.9-35.3%); checkpoints 18,000 and 20,000 solve 24 and 25 of the
+    same 32.
+  - **Checkpoint 20,000 is stage 4's GR00T model.** It is the end of the training schedule and
+    has the higher validation count, but the two checkpoints are not shown to differ: paired on
+    the 256 layouts, 55 are solved only by checkpoint 20,000 and 38 only by 18,000 (p = 0.10,
+    sign test). The choice was made on validation, before the test run.
+  - **Test layouts 60384-60767** (384 episodes, run once: cluster job 7007081, the same
+    settings): **267 of 384 (69.5%, 95% CI 64.8-73.9%)**. The 117 failures: 48 `knocked_other`,
+    32 `timed_out`, 18 `knocked`, 13 `missed_grasp`, 5 `dropped`, 1 `wrong_bin`. Cans and
+    bottles are solved alike (70% and 69%). No episode of run 2 ended in a fall (928 episodes
+    over the four runs). The scripted expert solved 94.8% of the same layouts (D-041).
+- **Why:** the drift of D-054 was run 1's whole failure. With the lighting fixed, run 1 still
+  solves none of the 256 layouts (244 run out of time), and the same data and settings with
+  absolute arm targets solve six in ten at the same checkpoint. The validation and test rates
+  of checkpoint 20,000 agree (67.6% and 69.5%), so choosing between two checkpoints on
+  validation did not inflate the reported number.
+- **Cost:**
+  - One training run: one seed and one dataset size. The run on training set v2 (2,000
+    episodes) has not been made.
+  - The test layouts have now been used once for this model; nothing is tuned against them.
+  - The expert's 94.8% predates D-042's start at rest and uses the expert's own stopping rule.
+    The layout-by-layout comparison waits for the expert's rerun on these layouts under the
+    shared judge (design section 6).
+  - The failure labels are the judge's alone, and none of GR00T's failures has been checked
+    against a recording. The judge cannot tell a neighbour pushed aside from the wrong object
+    picked up (both end the episode as `knocked_other`), nor a target never reached from one
+    still in the hand at 60 s (both `timed_out`). Stage 5's attribution needs those splits.
+  - The evaluations ran on the cluster without recordings, so there is no GIF of GR00T solving
+    the task yet.
+  - Compute: 6 h of an L40S for training (besides D-055's idle day) and about 2.5 h for the
+    five evaluations.
+  Files: [results/stage4/closed_loop/](../results/stage4/closed_loop/).
 
 ## Open items
 

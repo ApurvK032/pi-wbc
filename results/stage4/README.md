@@ -72,11 +72,90 @@ D-048 found, and averaging recovers most of that. The evaluation loop and the re
 judged alike, agree within noise (33 episodes against 35, p = 0.90): the loop adds no loss. Two
 runs of the same commands still end differently on many single episodes (68 of 241 between the
 loop and the check; Newton on the GPU does not repeat runs), so only paired totals are
-compared. The stage 3 column comes from separate runs, not only another rule. Not rerun yet:
-D-048's NVIDIA replays.
+compared. The stage 3 column comes from separate runs, not only another rule. NVIDIA's recorded commands
+(D-046; 241 of its matched set's episodes) under the judge: 235 (97.5%, 94.7-98.9%) at 50 Hz and
+175 (72.6%, 66.7-77.9%) at 25 Hz held, 63 episodes against 3 (p = 1e-15); stage 3's rule gave 233
+and 173 ([judge/nv-replay50-train-v1.json](judge/nv-replay50-train-v1.json),
+[judge/nv-replay25-train-v1.json](judge/nv-replay25-train-v1.json)).
 
 Files: [judge/replay50-val-v1.json](judge/replay50-val-v1.json),
 [judge/replay25-val-v1.json](judge/replay25-val-v1.json),
 [judge/replay25mean-val-v1.json](judge/replay25mean-val-v1.json),
 [judge/replay-check-val-v1.json](judge/replay-check-val-v1.json) (the three loop runs record one
 uncommitted file, docs/STAGE4_DESIGN.md, text only).
+
+## First closed-loop test of GR00T (D-054)
+
+Run 1's checkpoint 18,000 driving our controller from the head camera, judged by the shared
+judge, 15 steps of each 30-step chunk executed:
+
+| Test | Layouts | Success | 95% CI | Notes |
+|---|---|---:|---|---|
+| cluster, old lighting | validation 40000-40255 | 1 of 256 | 0.1-2.2% | 237 never reached the object |
+| workstation, fixed lighting | validation 40000-40015 | 0 of 16 | 0-19% | all 16 never reached it |
+| the same, arms held unless asked to move (diagnostic) | validation 40000-40015 | 2 of 16 | 3-36% | a palm reached the target in 8 |
+
+The evaluation loop lit the scenes with the sun turned the wrong way, and a whole batch with its
+first episode's sun; it now renders each robot's camera under its own sun and matches the
+training video to within its compression noise. The main failure is elsewhere: GR00T's built-in
+G1 setup predicts the arms relative to where they are, its small errors add up from call to call,
+and within 30 s the arms drift 1-1.8 rad from the expert's pose; the robot reaches the table and
+then never starts reaching. Holding the arms still unless the model asks for a real move lets it
+reach, so run 2 trains with absolute arm targets. Files:
+[closed_loop/run1-ck18000-val-oldlight.json](closed_loop/run1-ck18000-val-oldlight.json),
+[closed_loop/run1-ck18000-val16-nohold.json](closed_loop/run1-ck18000-val16-nohold.json),
+[closed_loop/run1-ck18000-val16-armhold.json](closed_loop/run1-ck18000-val16-armhold.json).
+
+## Run 2: absolute arm targets (D-055, D-056)
+
+Run 2 repeats run 1 (training set v1 at 50 fps: 1,000 episodes; batch 64, 20,000 steps) with
+one change: both arms are predicted as absolute joint targets, not as changes from the measured
+angles. Everything below ran on the cluster on one L40S from one commit (a47ed53, with the
+lighting fix above), 32 robots per batch, 15 steps of each 30-step chunk executed, judged by
+the shared judge.
+
+| Model | Layouts | Success | 95% CI |
+|---|---|---:|---|
+| run 1, checkpoint 18,000 (relative arms), fixed lighting | validation 40000-40255 | 0 of 256 | 0.0-1.5% |
+| run 2, checkpoint 4,000 | validation 40000-40031 | 6 of 32 (18.8%) | 8.9-35.3% |
+| run 2, checkpoint 18,000 | validation 40000-40255 | 156 of 256 (60.9%) | 54.8-66.7% |
+| run 2, checkpoint 20,000 | validation 40000-40255 | 173 of 256 (67.6%) | 61.6-73.0% |
+| **run 2, checkpoint 20,000** | **test 60384-60767** | **267 of 384 (69.5%)** | **64.8-73.9%** |
+
+- **The drift was run 1's whole failure.** With the lighting fixed, run 1 still solves none of
+  the 256 validation layouts (244 run out of time); the same data and settings with absolute
+  arm targets solve 156 at the same checkpoint.
+- **Checkpoint 20,000 was chosen on validation, before the test run,** as the end of the
+  schedule with the higher count. The two late checkpoints are not shown to differ: 55 layouts
+  are solved only by 20,000 and 38 only by 18,000 (p = 0.10, sign test).
+- **The test layouts were run once.** Validation and test agree (67.6% and 69.5%). The scripted
+  expert solved 94.8% of the same test layouts (D-041, under its own stopping rule; its rerun
+  under the shared judge, for a layout-by-layout comparison, is still to do).
+
+How checkpoint 20,000's episodes ended:
+
+| Label | Validation (256) | Test (384) |
+|---|---:|---:|
+| `success` | 173 | 267 |
+| `knocked_other` | 31 | 48 |
+| `timed_out` | 23 | 32 |
+| `knocked` | 11 | 18 |
+| `missed_grasp` | 11 | 13 |
+| `dropped` | 7 | 5 |
+| `wrong_bin` | 0 | 1 |
+| `fell` | 0 | 0 |
+
+No episode of run 2 ended in a fall (928 episodes over the four runs). Cans and bottles are
+solved alike on the test layouts (158 of 226 and 109 of 158). Two limits of these labels, which
+stage 5 has to remove: the judge cannot tell a neighbour pushed aside from the wrong object
+picked up (both are `knocked_other`), nor a target never reached from one still in the hand at
+60 s (both `timed_out`); and none of GR00T's failures has been checked against a recording.
+
+This is one training run: one seed, the smaller training set. Run 2's first job hung when the
+cluster's home directory filled up at checkpoint 4,000 and was resumed from there (D-055).
+
+Files: [closed_loop/run1-ck18000-val-newlight.json](closed_loop/run1-ck18000-val-newlight.json),
+[closed_loop/run2-ck4000-val32.json](closed_loop/run2-ck4000-val32.json),
+[closed_loop/run2-ck18000-val.json](closed_loop/run2-ck18000-val.json),
+[closed_loop/run2-ck20000-val.json](closed_loop/run2-ck20000-val.json),
+[closed_loop/run2-ck20000-test.json](closed_loop/run2-ck20000-test.json).

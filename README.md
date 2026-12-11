@@ -2,8 +2,8 @@
 
 <p align="center"><b>Whole-body control for the Unitree G1 humanoid: a PPO teacher-student controller
 trained in Isaac Lab, tested sim-to-sim on PhysX and MuJoCo without retraining, and a
-pick-and-place task whose rendered demonstrations will teach a vision-language-action model to
-drive it.</b></p>
+pick-and-place task on which a fine-tuned GR00T N1.6 drives it from the head camera and a
+language instruction.</b></p>
 
 <p align="center">
   <img src="https://img.shields.io/badge/python-3.12-3776ab" alt="Python 3.12">
@@ -47,6 +47,12 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
 |:---:|:---:|:---:|:---:|
 | of 384 unused test layouts solved by the scripted expert through our controller (95% CI 92.1-96.6%) | of demonstrations in training set v2: 2,000 episodes, 3.2 million head-camera frames at 50 fps, plus 241 episodes for validation | the expert's success through NVIDIA's controller and ours on the same 1,088 layouts; the gap is objects pushed while our robot withdraws its arm | episodes read back through GR00T N1.6's own data loader, one video frame per row, spot-checked against an independent decode |
 
+**Stage 4 so far, GR00T N1.6 on top**
+
+| **69.5%** | **0 → 156 of 256** | **0** | **6 h** |
+|:---:|:---:|:---:|:---:|
+| of the same 384 test layouts solved by a fine-tuned GR00T N1.6 driving our controller from the head camera and the instruction (95% CI 64.8-73.9%; one training run) | validation layouts solved at the same checkpoint after one change: arm targets predicted as absolute angles, not as changes from the measured ones | falls in the 640 validation and test episodes of the chosen checkpoint | of fine-tuning on one L40S GPU: 20,000 steps at batch 64 on 1,000 demonstrations |
+
 > **Status: stages 1 and 3 of 5 are done.** Stage 1, the whole-body controller: a student policy
 > that sees only what a real G1 measures walks, turns, crouches, leans and keeps its balance
 > while its arms move, under randomized physics and kicks. Stage 3, the task and the data: a
@@ -54,8 +60,10 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
 > that controller on 94.8% of unused test layouts (the target was 95%), and 2,000 of its
 > episodes, rendered from the head camera, load in GR00T's own data loader (and LeRobot's, checked
 > on samples). All transfer here is sim-to-sim;
-> nothing has run on hardware. Under way: fine-tuning GR00T N1.6 on the demonstrations
-> ([roadmap](#roadmap)).
+> nothing has run on hardware. Stage 4 is under way: GR00T N1.6, fine-tuned on 1,000 of those
+> episodes, drives the controller from the head camera and solves 267 of 384 unused test
+> layouts (69.5%, 95% CI 64.8-73.9%; one training run). The larger training set, π0.5 and the
+> failure study are still to come ([roadmap](#roadmap)).
 
 **Contents:** [Highlights](#highlights) · [The project](#the-project) ·
 [How it works](#how-it-works) · [Results](#results) ·
@@ -89,10 +97,17 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
   controller lets the expert succeed
   more often (96.4% against 92.8% on the same 1,088 layouts): nearly all of the gap is objects
   pushed aside while our controller's robot withdraws its arm, a first look at stage 5's question.
+- **A VLA drives it, after one diagnosed failure** ([stage 4 so far](results/stage4/README.md)).
+  GR00T N1.6, fine-tuned on 1,000 demonstrations, first solved none of 256 validation layouts:
+  its built-in G1 setup predicts the arms as changes from their measured angles, and the small
+  errors add up from call to call until the robot stands at the table with its arms adrift
+  (D-054). Retrained with absolute arm targets and nothing else changed, it solves 173 of 256
+  validation layouts and 267 of 384 unused test layouts (69.5%, 95% CI 64.8-73.9%), without a
+  fall. This is one training run; the scripted expert solves 94.8% of the same test layouts.
 - **Evaluated like a study, not a demo.** Three training seeds per configuration, development
   seeds for choices and frozen test seeds reported in full for every candidate recipe (one
   problem first seen there led to D-024), 95% Wilson intervals, and result files stamped with
-  their commit, code hash, package versions and GPU. 53 decisions are logged with what each one
+  their commit, code hash, package versions and GPU. 56 decisions are logged with what each one
   cost.
 - **Debugged in the open.** Four problems were found and fixed on the way (slow walking, falls at
   full arm ranges, too short a history, lost turning), each traced to its cause with an
@@ -329,6 +344,31 @@ instructions name them.</em></p>
   LeRobot's reads samples; every row is recomputed from its recording. A review before the merge reran two benches and corrected several statements
   (D-051). Details: [results/stage3](results/stage3/README.md).
 
+### GR00T N1.6 on top (stage 4, in progress)
+
+GR00T N1.6 fine-tuned on training set v1 (1,000 episodes at 50 fps; 20,000 steps at batch 64 on
+one L40S) reads the head camera, the joint state and the instruction, and sends the commands
+the expert sent. Closed loop through the stage 1 controller, judged like the expert (D-052):
+
+| Model | Layouts | Success | 95% CI |
+|---|---|---:|---|
+| run 1: GR00T's built-in G1 setup (relative arm targets) | validation, 256 | 0 | 0.0-1.5% |
+| run 2: absolute arm targets, checkpoint 18,000 | validation, 256 | 156 (60.9%) | 54.8-66.7% |
+| run 2, checkpoint 20,000 | validation, 256 | 173 (67.6%) | 61.6-73.0% |
+| **run 2, checkpoint 20,000** | **test, 384, run once** | **267 (69.5%)** | **64.8-73.9%** |
+| the scripted expert (stage 3, its own stopping rule) | test, 384 | 364 (94.8%) | 92.1-96.6% |
+
+- **Run 1's failure was drift, not perception.** The robot walked to the table and stood there:
+  each arm prediction started from the measured angles, was off by about 0.02 rad the same way,
+  and the errors added up to 1-1.8 rad in 30 s. An open-loop test cannot show this (D-054).
+- **What is left of the gap to the expert.** Of the 117 test failures, 48 moved another object
+  more than 2 cm, 32 ran out of time, 18 pushed the target away before grasping it, 13 missed
+  the grasp, 5 dropped the object and 1 chose the wrong bin. None fell. Which of these are the
+  VLA's and which the controller's is stage 5's question.
+- **One training run.** One seed and the smaller training set; the two late checkpoints are
+  not shown to differ (p = 0.10), and the choice between them was made on validation before
+  the test layouts were run. Details: [results/stage4](results/stage4/README.md) (D-055, D-056).
+
 ## What went wrong on the way, and the fixes
 
 <p align="center">
@@ -424,6 +464,8 @@ docstring; times on the RTX 4070):
   no reflections, generated patterns (D-043); they are not photorealistic.
 - **Three seeds per configuration.** Enough to trust differences seen on every seed, which is
   the only kind claimed; not enough to rank small effects.
+- **One VLA training run.** Stage 4's GR00T result is one fine-tune on 1,000 demonstrations;
+  its failure labels come from the judge alone and have not been checked against recordings.
 
 ## Roadmap
 
