@@ -26,6 +26,11 @@
 #       --dataset logs/export/pi_wbc_g1_pick_place_train_v1_50fps \
 #       --tag UNITREE_G1 --output logs/groot/<run name> --max-steps 10000 --batch 64
 #
+# A checkpoint is about 23 GB and up to three exist at once, so --output belongs on storage with
+# room (D-055: the home directory filled up, and the run hung). It can be a symbolic link to a
+# folder outside the home directory; the container must see that folder, so name it in
+# APPTAINER_BIND before submitting (sbatch passes the variable on to the job).
+#
 # Job log: logs/slurm/piwbc-groot-<job>.out
 #SBATCH --job-name=piwbc-groot
 #SBATCH --nodes=1
@@ -48,4 +53,18 @@ nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
 # them it falls back to a backend its frame reader lacks and fails in the first batch
 apptainer exec "${SIF}" "${GROOT}/.venv/bin/python" -c "import torchcodec.decoders" \
     || { echo "torchcodec can't load FFmpeg in ${SIF}: rebuild it from msi/pi-wbc.def"; exit 1; }
+# A full disk made a run hang at a checkpoint save without any error (D-055). Stop at the start
+# if the output folder can't be written as the container sees it. This catches a disk that is
+# already full, not one that fills up during the run.
+OUT=""
+prev=""
+for a in "$@"; do
+    case "${a}" in --output=*) OUT="${a#--output=}" ;; esac
+    [ "${prev}" = "--output" ] && OUT="${a}"
+    prev="${a}"
+done
+[ -n "${OUT}" ] || { echo "no --output among the arguments"; exit 1; }
+apptainer exec "${SIF}" sh -c \
+    'mkdir -p "$1" && dd if=/dev/zero of="$1/.write-test" bs=1M count=256 status=none && rm "$1/.write-test"' \
+    sh "${OUT}" || { echo "can't write 256 MB to ${OUT}: is the disk full or over its quota?"; exit 1; }
 apptainer exec --nv "${SIF}" "${GROOT}/.venv/bin/python" scripts/groot_finetune.py "$@"

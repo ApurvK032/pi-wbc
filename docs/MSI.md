@@ -102,3 +102,6 @@ checkpoints, into the ignored `logs/`.
   including the commit line, is checked before the jobs are counted on.
 - Use `squeue --me` and similar, so output never lists other users; cluster output that names
   other users is never committed.
+- GR00T's checkpoints (about 23 GB each) go to the group's storage, not the home directory,
+  which filled up once and left a run hanging for a day (D-055). `groot_finetune.sbatch` stops
+  at its start if it cannot write to its output folder.
