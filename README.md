@@ -103,11 +103,12 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
   errors add up from call to call until the robot stands at the table with its arms adrift
   (D-054). Retrained with absolute arm targets and nothing else changed, it solves 173 of 256
   validation layouts and 267 of 384 unused test layouts (69.5%, 95% CI 64.8-73.9%), without a
-  fall. This is one training run; the scripted expert solves 94.8% of the same test layouts.
+  fall. This is one training run; the scripted expert, run again under the same judge, solves
+  94.0% of the same test layouts.
 - **Evaluated like a study, not a demo.** Three training seeds per configuration, development
   seeds for choices and frozen test seeds reported in full for every candidate recipe (one
   problem first seen there led to D-024), 95% Wilson intervals, and result files stamped with
-  their commit, code hash, package versions and GPU. 56 decisions are logged with what each one
+  their commit, code hash, package versions and GPU. 57 decisions are logged with what each one
   cost.
 - **Debugged in the open.** Four problems were found and fixed on the way (slow walking, falls at
   full arm ranges, too short a history, lost turning), each traced to its cause with an
@@ -356,7 +357,7 @@ the expert sent. Closed loop through the stage 1 controller, judged like the exp
 | run 2: absolute arm targets, checkpoint 18,000 | validation, 256 | 156 (60.9%) | 54.8-66.7% |
 | run 2, checkpoint 20,000 | validation, 256 | 173 (67.6%) | 61.6-73.0% |
 | **run 2, checkpoint 20,000** | **test, 384, run once** | **267 (69.5%)** | **64.8-73.9%** |
-| the scripted expert (stage 3, its own stopping rule) | test, 384 | 364 (94.8%) | 92.1-96.6% |
+| the scripted expert, run again under the same judge (D-057) | test, 384 | 361 (94.0%) | 91.2-96.0% |
 
 - **Run 1's failure was drift, not perception.** The robot walked to the table and stood there:
   each arm prediction started from the measured angles, was off by about 0.02 rad the same way,
@@ -365,9 +366,13 @@ the expert sent. Closed loop through the stage 1 controller, judged like the exp
   more than 2 cm, 32 ran out of time, 18 pushed the target away before grasping it, 13 missed
   the grasp, 5 dropped the object and 1 chose the wrong bin. None fell. Which of these are the
   VLA's and which the controller's is stage 5's question.
+- **Layout by layout against the expert.** The expert solves 110 test layouts that GR00T does
+  not, and GR00T 16 that the expert does not. GR00T does not fail where the expert fails: it
+  solves 69.5% of the layouts the expert solves and 16 of the 23 it does not (D-057).
 - **One training run.** One seed and the smaller training set; the two late checkpoints are
   not shown to differ (p = 0.10), and the choice between them was made on validation before
-  the test layouts were run. Details: [results/stage4](results/stage4/README.md) (D-055, D-056).
+  the test layouts were run. Details: [results/stage4](results/stage4/README.md) (D-055 to
+  D-057).
 
 ## What went wrong on the way, and the fixes
 

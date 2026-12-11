@@ -1592,7 +1592,7 @@ items at the [end](#open-items)):
   - The test layouts have now been used once for this model; nothing is tuned against them.
   - The expert's 94.8% predates D-042's start at rest and uses the expert's own stopping rule.
     The layout-by-layout comparison waits for the expert's rerun on these layouts under the
-    shared judge (design section 6).
+    shared judge (design section 6; done in D-057).
   - The failure labels are the judge's alone, and none of GR00T's failures has been checked
     against a recording. The judge cannot tell a neighbour pushed aside from the wrong object
     picked up (both end the episode as `knocked_other`), nor a target never reached from one
@@ -1602,6 +1602,39 @@ items at the [end](#open-items)):
   - Compute: 6 h of an L40S for training (besides D-055's idle day) and about 2.5 h for the
     five evaluations.
   Files: [results/stage4/closed_loop/](../results/stage4/closed_loop/).
+
+## D-057: The expert again on the test layouts, under the shared judge, beside GR00T layout by layout (2026-12-11)
+
+- **What:** the scripted expert ran again on test layouts 60384-60767 with the current code
+  (6ecaa2f, the workstation, 64 robots at a time), as the design's section 6 asked, so that
+  every layout has the expert's outcome under the shared judge (D-052) beside GR00T's (D-056).
+  - **The expert:** 361 of 384 (94.0%, 95% CI 91.2-96.0%) under the shared judge, and the same
+    361 under its own rule; the two rules name 3 of the 23 failures differently. Its first run
+    (D-041) solved 364 (94.8%). The two runs end differently on 21 layouts (9 solved only now,
+    12 only then; p = 0.66, sign test): no difference is shown.
+  - **Layout by layout** (GR00T: run 2's checkpoint 20,000, D-056):
+
+    | | GR00T solves | GR00T fails |
+    |---|---:|---:|
+    | the expert solves (361) | 251 | 110 |
+    | the expert fails (23) | 16 | 7 |
+
+    The expert solves 110 layouts that GR00T does not, and GR00T 16 that the expert does not
+    (p = 2e-18, sign test).
+  - **GR00T does not fail where the expert fails.** It solves 69.5% of the layouts the expert
+    solves and 16 of the 23 the expert does not (69.6%; p = 1.0, Fisher's exact test). 20 of
+    the expert's 23 failures are another object pushed more than 2 cm; on those 20 layouts
+    GR00T succeeds 13 times and pushes another object 3 times.
+- **Why:** the comparison needs both high levels judged by one rule, on the same layouts, with
+  the same code. D-041's number came from an earlier commit (before D-042's start at rest) and
+  from the expert's own stopping rule.
+- **Cost:** 11 minutes of the workstation's GPU. Stage 3's reported number stays 94.8% (D-041,
+  the run made once for that purpose); 94.0% is the expert's number beside GR00T's. Each is one
+  run, and one policy's outcome on a single layout changes between runs (21 of 384 for the
+  expert), so only totals are compared: the 16 layouts that only GR00T solves do not show that
+  GR00T is better anywhere, and the expert's pushes look like chance in a run more than a
+  property of a layout. File:
+  [results/stage4/judge/expert-test-60384-60767.json](../results/stage4/judge/expert-test-60384-60767.json).
 
 ## Open items
 

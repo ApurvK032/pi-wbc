@@ -129,8 +129,8 @@ the shared judge.
   schedule with the higher count. The two late checkpoints are not shown to differ: 55 layouts
   are solved only by 20,000 and 38 only by 18,000 (p = 0.10, sign test).
 - **The test layouts were run once.** Validation and test agree (67.6% and 69.5%). The scripted
-  expert solved 94.8% of the same test layouts (D-041, under its own stopping rule; its rerun
-  under the shared judge, for a layout-by-layout comparison, is still to do).
+  expert solved 94.8% of the same test layouts in stage 3 (D-041, under its own stopping rule)
+  and 94.0% when run again under the shared judge ([below](#the-expert-again-on-the-test-layouts-beside-groot-d-057)).
 
 How checkpoint 20,000's episodes ended:
 
@@ -159,3 +159,37 @@ Files: [closed_loop/run1-ck18000-val-newlight.json](closed_loop/run1-ck18000-val
 [closed_loop/run2-ck18000-val.json](closed_loop/run2-ck18000-val.json),
 [closed_loop/run2-ck20000-val.json](closed_loop/run2-ck20000-val.json),
 [closed_loop/run2-ck20000-test.json](closed_loop/run2-ck20000-test.json).
+
+## The expert again on the test layouts, beside GR00T (D-057)
+
+The scripted expert run again on the 384 test layouts with the code GR00T was tested with
+(6ecaa2f, on the workstation), so that both are judged by the shared judge on the same layouts:
+
+| High level | Success | 95% CI | Another object pushed (`knocked_other`) |
+|---|---:|---|---:|
+| the scripted expert, this run | 361 of 384 (94.0%) | 91.2-96.0% | 20 |
+| the scripted expert, stage 3's run (D-041, its own rule) | 364 of 384 (94.8%) | 92.1-96.6% | 16 |
+| GR00T N1.6, run 2, checkpoint 20,000 | 267 of 384 (69.5%) | 64.8-73.9% | 48 |
+
+The expert's own rule and the shared judge agree on all 361 successes of this run and name 3 of
+its 23 failures differently. Its two runs end differently on 21 layouts (9 solved only now, 12
+only in stage 3; p = 0.66): the same policy on the same layout does not always end the same
+way, so only totals are compared.
+
+Layout by layout:
+
+| | GR00T solves | GR00T fails |
+|---|---:|---:|
+| the expert solves (361) | 251 | 110 |
+| the expert fails (23) | 16 | 7 |
+
+- The expert solves 110 layouts that GR00T does not; GR00T solves 16 that the expert does not
+  (p = 2e-18, sign test).
+- **GR00T does not fail where the expert fails.** It solves 69.5% of the layouts the expert
+  solves and 69.6% of those it does not (p = 1.0, Fisher's exact test). On the 20 layouts where
+  the expert pushed another object, GR00T succeeds 13 times and pushes one 3 times. The
+  expert's pushes look like chance in a run more than a property of a layout.
+- GR00T's 110 failures on layouts the expert solves: 45 `knocked_other`, 31 `timed_out`, 17
+  `knocked`, 12 `missed_grasp`, 4 `dropped`, 1 `wrong_bin`.
+
+File: [judge/expert-test-60384-60767.json](judge/expert-test-60384-60767.json).
