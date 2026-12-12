@@ -1,0 +1,141 @@
+{
+  "policy": "groot",
+  "recordings": "None",
+  "fps": 50,
+  "replay_rate": null,
+  "between": "hold",
+  "server": "127.0.0.1:5555",
+  "controller_run": "logs/rsl_rl/pi_wbc_g1_student/slurm-5628865-full-range-long-r",
+  "low_level": "nvidia",
+  "execute_frames": 15,
+  "arm_hold": 0.0,
+  "vel_scale": [
+    1.12,
+    1.13,
+    0.71
+  ],
+  "max_s": 60.0,
+  "judge": {
+    "fall_z": 0.45,
+    "fall_up": 0.5,
+    "other_knock": 0.02,
+    "target_knock": 0.03,
+    "lifted_dz": 0.03,
+    "held_dist": 0.12,
+    "settle_s": 4.5,
+    "max_s": 60.0
+  },
+  "render_seed": 0,
+  "episodes": 8,
+  "success": 0,
+  "success_ci95": [
+    0.0,
+    0.3244075683414076
+  ],
+  "labels": {
+    "knocked_other": 1,
+    "timed_out": 7
+  },
+  "results": [
+    {
+      "seed": 10000,
+      "instruction": "drop the white bottle into the purple bin",
+      "label": "knocked_other",
+      "time_s": 19.46,
+      "ended_by": "knock",
+      "placed_s": null
+    },
+    {
+      "seed": 10001,
+      "instruction": "the red can goes in the purple bin",
+      "label": "timed_out",
+      "time_s": 60.0,
+      "ended_by": "time limit",
+      "placed_s": null
+    },
+    {
+      "seed": 10002,
+      "instruction": "put the white bottle into the black bin",
+      "label": "timed_out",
+      "time_s": 60.0,
+      "ended_by": "time limit",
+      "placed_s": null
+    },
+    {
+      "seed": 10003,
+      "instruction": "move the red can to the black bin",
+      "label": "timed_out",
+      "time_s": 60.0,
+      "ended_by": "time limit",
+      "placed_s": null
+    },
+    {
+      "seed": 10005,
+      "instruction": "place the blue bottle into the black bin",
+      "label": "timed_out",
+      "time_s": 60.0,
+      "ended_by": "time limit",
+      "placed_s": null
+    },
+    {
+      "seed": 10007,
+      "instruction": "place the white bottle into the purple bin",
+      "label": "timed_out",
+      "time_s": 60.0,
+      "ended_by": "time limit",
+      "placed_s": null
+    },
+    {
+      "seed": 10008,
+      "instruction": "put the white bottle into the purple bin",
+      "label": "timed_out",
+      "time_s": 60.0,
+      "ended_by": "time limit",
+      "placed_s": null
+    },
+    {
+      "seed": 10009,
+      "instruction": "move the blue bottle to the purple bin",
+      "label": "timed_out",
+      "time_s": 60.0,
+      "ended_by": "time limit",
+      "placed_s": null
+    }
+  ],
+  "provenance": {
+    "time_utc": "2026-12-11T12:32:21+00:00",
+    "git": {
+      "commit": "d3da842b77bd201b5f7d69463357be5836bd7957",
+      "dirty": false,
+      "changes": []
+    },
+    "code_recorded_at": "process start",
+    "source": {
+      "sha256": "ce0cf9c714291a05550b93d271294bb576c5853deb79b40a1d744683055c8642",
+      "files": 36
+    },
+    "python": "3.12.3",
+    "platform": "Linux-7.0.0-42-generic-x86_64-with-glibc2.39",
+    "host": "mini-godzilla-4070",
+    "packages": {
+      "pi-wbc": "0.0.1",
+      "isaaclab": "3.0.0",
+      "isaacsim": null,
+      "newton": "1.6.1",
+      "warp-lang": "1.17.0",
+      "torch": "2.11.0+cu130",
+      "rsl-rl-lib": "5.5.1",
+      "mujoco": "3.12.0",
+      "onnxruntime": "1.31.1",
+      "numpy": "2.5.4"
+    },
+    "torch_cuda": "13.0",
+    "gpus": [
+      {
+        "name": "NVIDIA GeForce RTX 4070",
+        "driver": "595.99.02",
+        "memory_mib": "12282"
+      }
+    ]
+  }
+}

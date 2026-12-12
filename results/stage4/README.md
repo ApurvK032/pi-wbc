@@ -193,3 +193,120 @@ Layout by layout:
   `knocked`, 12 `missed_grasp`, 4 `dropped`, 1 `wrong_bin`.
 
 File: [judge/expert-test-60384-60767.json](judge/expert-test-60384-60767.json).
+
+## Run 3: twice the demonstrations (D-058)
+
+Run 3 is run 2 on training set v2 (2,000 episodes at 50 fps, which contain run 2's 1,000): the
+same settings and the same 20,000 steps, so each demonstration is seen half as often. The same
+256 validation layouts, code de8fc3c (the evaluation loop is unchanged since run 2's):
+
+| Model | Success | 95% CI | Out of time (`timed_out`) |
+|---|---:|---|---:|
+| run 2 (1,000 episodes), checkpoint 18,000 | 156 of 256 (60.9%) | 54.8-66.7% | 34 |
+| run 2, checkpoint 20,000 | 173 of 256 (67.6%) | 61.6-73.0% | 23 |
+| run 3 (2,000 episodes), checkpoint 18,000 | 175 of 256 (68.4%) | 62.4-73.7% | 26 |
+| run 3, checkpoint 20,000 | 164 of 256 (64.1%) | 58.0-69.7% | 44 |
+
+- **No gain is shown.** Layout by layout, run 3's better checkpoint against run 2's chosen one:
+  43 layouts solved only by run 3, 41 only by run 2 (p = 0.91, sign test). At 20,000 steps: 44
+  against 53 (p = 0.42). At 18,000 steps: 64 against 45 (p = 0.08).
+- **Checkpoints differ as much as runs.** Run 3's own two checkpoints: 51 against 40
+  (p = 0.29). Both checkpoints together solve 339 of 512 episodes in run 3 and 329 in run 2.
+  66 layouts are solved by all four models, 15 by none.
+- **Run 2's checkpoint 20,000 stays stage 4's GR00T model,** and run 3 is not run on the test
+  layouts: validation does not separate the two, and the test layouts are run once per chosen
+  model.
+
+Files: [closed_loop/run3-ck18000-val.json](closed_loop/run3-ck18000-val.json),
+[closed_loop/run3-ck20000-val.json](closed_loop/run3-ck20000-val.json).
+
+## The same GR00T through NVIDIA's controller (D-059)
+
+Stage 5 plans to put NVIDIA's controller under the same VLA. Tried with run 2's checkpoint
+20,000, it fails completely, and not because the controller walks or balances badly: the robot
+walks to the table, stands there and never moves its arms.
+
+Eight-layout runs on the workstation (the first pair on validation layouts 40000-40007, the
+rest on 8 training layouts the expert solved through both controllers, each made twice):
+
+| Low level | Layouts | Success | An arm moved more than 0.5 rad |
+|---|---|---:|---:|
+| ours | validation | 6 of 8 | - |
+| NVIDIA's | validation | 0 of 8 | - |
+| ours | training | 6 and 7 of 8 | 7 and 8 |
+| NVIDIA's | training | 0 and 0 | 0 and 0 |
+| NVIDIA's, velocity commands rescaled | training | 0 and 0 | 1 and 0 |
+| the same, leg readings offset | training | 0 | 3 |
+| the same, leg and waist readings offset | training | 0 | 6 |
+
+- **The two controllers answer the same commands differently** (measured over commanded
+  velocity in the expert's recordings: 0.84 and 0.75 forward, 0.68 and 0.60 sideways, 0.62 and
+  0.87 turning; ours first). Rescaling GR00T's velocity commands by the ratios (`--vel-scale
+  1.12,1.13,0.71`) brings the robot within 15 cm of the expert's stance in 5 and 6 of 8
+  layouts, against 3 and 1, and it still never reaches.
+- **The joint readings stop the reach, not the picture.** The policy server, asked again with
+  inputs mixed from a run through each controller (6 layouts, 8 samples each): the picture from
+  NVIDIA's run with the readings from ours gives 42 raises of 48 (ours with ours: 45), the
+  picture from ours with NVIDIA's readings 0 (NVIDIA's with NVIDIA's: 0). The legs' 12 readings
+  alone, which differ by at most 0.06-0.16 rad, take the raises from 30 of 48 to 0; no single
+  group of joints explains all of it.
+- **Offsetting the readings in closed loop moves the arms again.** With fixed offsets on the
+  leg and waist readings the model is given (`--state-shift`: our readings before the raise
+  minus NVIDIA's at its stance), an arm moves in 6 of 8 episodes through NVIDIA's controller,
+  though at the wrong moments: none succeeds.
+
+GR00T does not command the leg and waist joints; the controller moves them. Their readings are
+what changes when the controller is swapped, and the model had learned our controller's
+posture as part of its cue to reach. The input swap, the stance comparison and the response
+ratios were computed with one-off scripts that are not in the repository.
+
+Files: [controller_swap/](controller_swap/) (`val8-*`: the first pair; `train8-*`: the rest;
+`offsets-*`: the offsets, lists of 43 values in the state's joint order, not result files; the
+two offset runs were made before `--state-shift` was committed and record that).
+
+## Run 4: GR00T without leg and waist readings (D-060)
+
+Run 4 is run 2 with one change: GR00T reads only its arm and hand joints (28 of 43 values).
+Both late checkpoints through both controllers on the 256 validation layouts, with run 2's
+checkpoint 20,000 through NVIDIA's controller as the baseline (cluster, A40s, code b038186, the
+same judge and settings as before, velocity commands not rescaled):
+
+| Model | Through our controller | 95% CI | Through NVIDIA's controller | 95% CI |
+|---|---:|---|---:|---|
+| run 2, checkpoint 20,000 (reads all 43 joints) | 173 of 256 (67.6%) | 61.6-73.0% | 0 of 256 | 0.0-1.5% |
+| run 4, checkpoint 18,000 (reads arms and hands) | 121 of 256 (47.3%) | 41.2-53.4% | 13 of 256 (5.1%) | 3.0-8.5% |
+| run 4, checkpoint 20,000 | 118 of 256 (46.1%) | 40.1-52.2% | 37 of 256 (14.5%) | 10.7-19.3% |
+
+How the episodes ended:
+
+| Label | Run 2, ours | Run 4, ours (18,000 / 20,000) | Run 2, NVIDIA's | Run 4, NVIDIA's (18,000 / 20,000) |
+|---|---:|---:|---:|---:|
+| `success` | 173 | 121 / 118 | 0 | 13 / 37 |
+| `timed_out` | 23 | 80 / 82 | 246 | 181 / 137 |
+| `knocked_other` | 31 | 38 / 34 | 10 | 56 / 67 |
+| `missed_grasp` | 11 | 9 / 11 | 0 | 1 / 3 |
+| `knocked` | 11 | 4 / 6 | 0 | 3 / 8 |
+| `dropped` | 7 | 4 / 5 | 0 | 2 / 4 |
+
+- **The diagnosis holds.** Without the leg and waist readings the same recipe solves 13 and 37
+  layouts through NVIDIA's controller where run 2 solves none (p = 2e-4 and 1.5e-11, sign
+  test), and its arms move: far fewer episodes run out of time and many more push an object.
+  The two checkpoints differ (32 layouts against 8, p = 2e-4).
+- **Hiding the readings is not a fix.** Through our own controller run 4 loses 89 layouts that
+  run 2 solves and gains 34 (checkpoint 20,000 of each; p = 7e-7). Three to four times as many
+  episodes run out of time, and objects are pushed earlier (median 18-19 s into the episode,
+  against 29-31 s). The model seems to have used its lower body's posture to tell when to
+  reach; this is read from labels and times, since the cluster runs kept no recordings.
+- **The mismatch is larger than the readings.** The same run 4 model solves 46-47% through our
+  controller and 5-15% through NVIDIA's. A GR00T trained on demonstrations through one
+  controller is fitted to that controller, so swapping the controller under it measures the
+  mismatch, not the controller. A fair comparison needs a GR00T trained on NVIDIA's
+  demonstrations as well (D-046's matched set); that is not decided yet.
+- Run 2's checkpoint 20,000 stays stage 4's GR00T model. Run 4 is a diagnostic: one training
+  run, not run on the test layouts.
+
+Files: [closed_loop/run4-ck18000-val-ours.json](closed_loop/run4-ck18000-val-ours.json),
+[closed_loop/run4-ck18000-val-nvidia.json](closed_loop/run4-ck18000-val-nvidia.json),
+[closed_loop/run4-ck20000-val-ours.json](closed_loop/run4-ck20000-val-ours.json),
+[closed_loop/run4-ck20000-val-nvidia.json](closed_loop/run4-ck20000-val-nvidia.json),
+[closed_loop/run2-ck20000-val-nvidia.json](closed_loop/run2-ck20000-val-nvidia.json).
