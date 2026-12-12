@@ -1605,7 +1605,7 @@ items at the [end](#open-items)):
     picked up (both end the episode as `knocked_other`), nor a target never reached from one
     still in the hand at 60 s (both `timed_out`). Stage 5's attribution needs those splits.
   - The evaluations ran on the cluster without recordings, so there is no GIF of GR00T solving
-    the task yet.
+    the task yet (made since: results/stage4/media/groot_pick_and_place.gif).
   - Compute: 6 h of an L40S for training (besides D-055's idle day) and about 2.5 h for the
     five evaluations.
   Files: [results/stage4/closed_loop/](../results/stage4/closed_loop/).

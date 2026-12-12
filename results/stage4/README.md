@@ -154,6 +154,14 @@ picked up (both are `knocked_other`), nor a target never reached from one still 
 This is one training run: one seed, the smaller training set. Run 2's first job hung when the
 cluster's home directory filled up at checkpoint 4,000 and was resumed from there (D-055).
 
+![GR00T picks the blue bottle and drops it in the purple bin, beside the pictures it was given](media/groot_pick_and_place.gif)
+
+(Checkpoint 20,000 on validation layout 40,001, "drop the blue bottle into the purple bin", 2x
+speed. Left: a camera across the table. Right: the head-camera pictures the model was given, one
+every 0.3 s. Recorded on the workstation with `scripts/vla_eval.py --hero-gif`, one robot at a
+time, on layouts 40003, 40001, 40007, 40000 and 40006: three succeeded and two pushed the target
+away, and this is the clearest of the three; [run](media/groot_pick_and_place-run.json).)
+
 Files: [closed_loop/run1-ck18000-val-newlight.json](closed_loop/run1-ck18000-val-newlight.json),
 [closed_loop/run2-ck4000-val32.json](closed_loop/run2-ck4000-val32.json),
 [closed_loop/run2-ck18000-val.json](closed_loop/run2-ck18000-val.json),

@@ -16,11 +16,12 @@ language instruction.</b></p>
 </p>
 
 <p align="center">
-  <img src="results/stage3/media/pick_and_place.gif" alt="Left: the G1 walks to a table, picks up the red can and puts it in the purple bin. Right: the head camera's view of the same episode" width="800">
+  <img src="results/stage4/media/groot_pick_and_place.gif" alt="Left: the G1 walks to a table, picks up the blue bottle and drops it in the purple bin. Right: the head-camera pictures GR00T was given during the same episode" width="800">
 </p>
-<p align="center"><em>"Pick up the red can and drop it in the purple bin": the stage 3 scripted expert
-drives the G1 through the stage 1 controller (left), and the head camera records what a VLA will
-learn from (right). Validation layout 40,003, the final expert, 2x speed.</em></p>
+<p align="center"><em>"Drop the blue bottle into the purple bin": GR00T N1.6, fine-tuned on 1,000
+demonstrations, drives the G1 through the stage 1 controller (left) from the instruction and the
+head camera's pictures (right, one every 0.3 s). Validation layout 40,001, one of three successes
+in five recorded layouts, 2x speed; on 384 unused test layouts it succeeds on 69.5%.</em></p>
 
 <p align="center">
   <img src="results/stage1/long_s2_walk_turn.gif" alt="The G1 walking at 0.6 m/s while turning at 0.5 rad/s, in plain MuJoCo" width="440">
@@ -315,6 +316,13 @@ each. Seen on every seed:
 ### The task and its demonstrations (stage 3)
 
 <p align="center">
+  <img src="results/stage3/media/pick_and_place.gif" alt="Left: the G1 walks to a table, picks up the red can and puts it in the purple bin. Right: the head camera's view of the same episode" width="800">
+</p>
+<p align="center"><em>"Pick up the red can and drop it in the purple bin": the stage 3 scripted expert
+drives the G1 through the stage 1 controller (left), and the head camera records what a VLA will
+learn from (right). Validation layout 40,003, 2x speed.</em></p>
+
+<p align="center">
   <img src="results/stage3/media/herd.gif" alt="64 G1 robots, each at its own table, picking up objects and putting them in bins at the same time" width="720">
 </p>
 <p align="center"><em>64 robots run the task at once, each on its own layout (training layouts
@@ -465,7 +473,7 @@ docstring; times on the RTX 4070):
 | Render the head camera | `uv run python scripts/render_episodes.py --episodes logs/dataset/train-v1 --seeds manifest.json --out logs/render/train-v1 --viz none` (`--fps 50` for D-048) | about 20 min (about 65 at 50 fps) |
 | Export for GR00T | `uv run python scripts/export_dataset.py --recordings logs/dataset/train-v1 --render logs/render/train-v1 --seeds manifest.json --out logs/export/train-v1` | about 1 min |
 | Check with GR00T's and LeRobot's loaders | `scripts/check_groot_dataset.py`, `scripts/check_lerobot_dataset.py` (in their own environments) | minutes |
-| Front-page clips | `uv run python scripts/expert_rollout.py --seed-list 40003 --num-envs 1 --cam hero --gif hero.gif --record rec --out run.json --viz none`, then `render_episodes.py --episodes rec`; the herd: `--first-seed 10000 --episodes 64 --num-envs 64 --herd --gif herd.gif` | a few minutes each |
+| Front-page clips | `uv run python scripts/expert_rollout.py --seed-list 40003 --num-envs 1 --cam hero --gif hero.gif --record rec --out run.json --viz none`, then `render_episodes.py --episodes rec`; GR00T's clip, with its policy server running: `uv run python scripts/vla_eval.py --policy groot --fps 50 --execute 15 --num-envs 1 --seeds 40001 --hero-gif clips --out run.json --viz none`; the herd: `--first-seed 10000 --episodes 64 --num-envs 64 --herd --gif herd.gif` | a few minutes each |
 | Check everything from disk | `uv run python scripts/verify_files.py --recordings ... --render ... --export ...` | seconds |
 
 ## Repository layout
