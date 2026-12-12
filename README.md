@@ -49,9 +49,9 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
 
 **Stage 4 so far, GR00T N1.6 on top**
 
-| **69.5%** | **0 → 156 of 256** | **0** | **6 h** |
+| **69.5%** | **0 → 156 of 256** | **0** | **173 → 0 of 256** |
 |:---:|:---:|:---:|:---:|
-| of the same 384 test layouts solved by a fine-tuned GR00T N1.6 driving our controller from the head camera and the instruction (95% CI 64.8-73.9%; one training run) | validation layouts solved at the same checkpoint after one change: arm targets predicted as absolute angles, not as changes from the measured ones | falls in the 640 validation and test episodes of the chosen checkpoint | of fine-tuning on one L40S GPU: 20,000 steps at batch 64 on 1,000 demonstrations |
+| of the same 384 test layouts solved by a fine-tuned GR00T N1.6 driving our controller from the head camera and the instruction (95% CI 64.8-73.9%; one training run) | validation layouts solved at the same checkpoint after one change: arm targets predicted as absolute angles, not as changes from the measured ones | falls in the 640 validation and test episodes of the chosen checkpoint | validation layouts solved by the same GR00T when NVIDIA's controller replaces ours under it: the model reads our controller's leg and waist posture as part of its cue to reach |
 
 > **Status: stages 1 and 3 of 5 are done.** Stage 1, the whole-body controller: a student policy
 > that sees only what a real G1 measures walks, turns, crouches, leans and keeps its balance
@@ -62,8 +62,10 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
 > on samples). All transfer here is sim-to-sim;
 > nothing has run on hardware. Stage 4 is under way: GR00T N1.6, fine-tuned on 1,000 of those
 > episodes, drives the controller from the head camera and solves 267 of 384 unused test
-> layouts (69.5%, 95% CI 64.8-73.9%; one training run). The larger training set, π0.5 and the
-> failure study are still to come ([roadmap](#roadmap)).
+> layouts (69.5%, 95% CI 64.8-73.9%; one training run). Training on all 2,000 episodes gave no
+> measurable gain, and the same model through NVIDIA's controller solves none of 256 validation
+> layouts, because it had learned our controller's posture as part of its cue to reach. π0.5
+> and the failure study are still to come ([roadmap](#roadmap)).
 
 **Contents:** [Highlights](#highlights) · [The project](#the-project) ·
 [How it works](#how-it-works) · [Results](#results) ·
@@ -103,11 +105,19 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
   errors add up from call to call until the robot stands at the table with its arms adrift
   (D-054). Retrained with absolute arm targets and nothing else changed, it solves 173 of 256
   validation layouts and 267 of 384 unused test layouts (69.5%, 95% CI 64.8-73.9%), without a
-  fall. This is one training run; the scripted expert solves 94.8% of the same test layouts.
+  fall. This is one training run; the scripted expert, run again under the same judge, solves
+  94.0% of the same test layouts.
+- **The VLA is fitted to the controller it learned with.** Through NVIDIA's controller, under
+  the same commands, the same GR00T solves 0 of 256 validation layouts: it walks to the table
+  and never reaches. The cause is not the picture but the leg and waist joint readings, which
+  the controller sets and which differ by at most 0.06-0.16 rad (D-059). A GR00T
+  retrained without those readings solves 13 and 37 of 256 through NVIDIA's controller, and
+  only 118-121 through ours, against 173 (D-060): the readings were a real cue, and hiding
+  them is not a fix.
 - **Evaluated like a study, not a demo.** Three training seeds per configuration, development
   seeds for choices and frozen test seeds reported in full for every candidate recipe (one
   problem first seen there led to D-024), 95% Wilson intervals, and result files stamped with
-  their commit, code hash, package versions and GPU. 56 decisions are logged with what each one
+  their commit, code hash, package versions and GPU. 60 decisions are logged with what each one
   cost.
 - **Debugged in the open.** Four problems were found and fixed on the way (slow walking, falls at
   full arm ranges, too short a history, lost turning), each traced to its cause with an
@@ -134,7 +144,9 @@ from a language instruction. Two layers share the work:
 or did the controller slip, fall or miss the grasp? And does a more robust controller raise
 whole-task success? The controller uses the command interface of NVIDIA's Decoupled WBC, the
 controller GR00T is paired with on the G1, so NVIDIA's controller can be swapped in under the
-same VLA as a baseline.
+same VLA as a baseline. Stage 4 found that this swap alone does not compare the controllers: a
+VLA trained on demonstrations through one controller fails through the other (D-059, D-060), so
+the comparison needs a VLA trained with each.
 
 **Stack:** Isaac Lab 3.0 on the Newton physics engine (NVIDIA Warp) · rsl_rl (PPO and
 distillation) · PyTorch · ONNX Runtime · MuJoCo 3.12 · Isaac Sim 6.2 (PhysX) · Slurm and
@@ -356,7 +368,11 @@ the expert sent. Closed loop through the stage 1 controller, judged like the exp
 | run 2: absolute arm targets, checkpoint 18,000 | validation, 256 | 156 (60.9%) | 54.8-66.7% |
 | run 2, checkpoint 20,000 | validation, 256 | 173 (67.6%) | 61.6-73.0% |
 | **run 2, checkpoint 20,000** | **test, 384, run once** | **267 (69.5%)** | **64.8-73.9%** |
-| the scripted expert (stage 3, its own stopping rule) | test, 384 | 364 (94.8%) | 92.1-96.6% |
+| the scripted expert, run again under the same judge (D-057) | test, 384 | 361 (94.0%) | 91.2-96.0% |
+| run 3: run 2 on 2,000 episodes, checkpoints 18,000 / 20,000 (D-058) | validation, 256 | 175 / 164 (68.4% / 64.1%) | 62.4-73.7% / 58.0-69.7% |
+| run 2, checkpoint 20,000, through NVIDIA's controller (D-059) | validation, 256 | 0 | 0.0-1.5% |
+| run 4: no leg and waist readings, checkpoints 18,000 / 20,000 (D-060) | validation, 256 | 121 / 118 (47.3% / 46.1%) | 41.2-53.4% / 40.1-52.2% |
+| run 4 through NVIDIA's controller | validation, 256 | 13 / 37 (5.1% / 14.5%) | 3.0-8.5% / 10.7-19.3% |
 
 - **Run 1's failure was drift, not perception.** The robot walked to the table and stood there:
   each arm prediction started from the measured angles, was off by about 0.02 rad the same way,
@@ -365,9 +381,28 @@ the expert sent. Closed loop through the stage 1 controller, judged like the exp
   more than 2 cm, 32 ran out of time, 18 pushed the target away before grasping it, 13 missed
   the grasp, 5 dropped the object and 1 chose the wrong bin. None fell. Which of these are the
   VLA's and which the controller's is stage 5's question.
-- **One training run.** One seed and the smaller training set; the two late checkpoints are
-  not shown to differ (p = 0.10), and the choice between them was made on validation before
-  the test layouts were run. Details: [results/stage4](results/stage4/README.md) (D-055, D-056).
+- **Layout by layout against the expert.** The expert solves 110 test layouts that GR00T does
+  not, and GR00T 16 that the expert does not. GR00T does not fail where the expert fails: it
+  solves 69.5% of the layouts the expert solves and 16 of the 23 it does not (D-057).
+- **Twice the demonstrations, no gain shown.** Run 3 trains on all 2,000 episodes for the
+  same 20,000 steps. Layout by layout its better checkpoint and run 2's chosen one each solve
+  about 40 layouts the other does not (43 against 41, p = 0.91), and its two checkpoints
+  differ as much as the two runs do. Run 2 stays the model; run 3 was not run on the test
+  layouts (D-058).
+- **Under NVIDIA's controller the same model never reaches.** It walks to the table and
+  stands there (246 of 256 episodes run out of time). Asked again with mixed inputs, the model
+  raises its arm when given NVIDIA's picture with our controller's joint readings (42 of 48
+  samples) and never with our picture and NVIDIA's readings (0 of 48). The leg and waist
+  joints, which the controller sets, differ by at most 0.06-0.16 rad (D-059).
+- **Hiding those readings helps there and hurts here.** Run 4 reads only its arm and hand
+  joints. Through NVIDIA's controller it solves 13 and 37 layouts where run 2 solves none;
+  through ours it loses 89 layouts that run 2 solves and gains 34 (p = 7e-7), with three to
+  four times as many episodes out of time. So the swap under one VLA measures how well the
+  VLA fits the controller, not the controller; a fair comparison needs a VLA trained on
+  NVIDIA's demonstrations too, which is not decided yet (D-060).
+- **One training run per setup.** One seed each; run 2's two late checkpoints are not shown
+  to differ (p = 0.10), and the choice between them was made on validation before the test
+  layouts were run. Details: [results/stage4](results/stage4/README.md) (D-055 to D-060).
 
 ## What went wrong on the way, and the fixes
 
@@ -464,8 +499,11 @@ docstring; times on the RTX 4070):
   no reflections, generated patterns (D-043); they are not photorealistic.
 - **Three seeds per configuration.** Enough to trust differences seen on every seed, which is
   the only kind claimed; not enough to rank small effects.
-- **One VLA training run.** Stage 4's GR00T result is one fine-tune on 1,000 demonstrations;
-  its failure labels come from the judge alone and have not been checked against recordings.
+- **One training run per VLA setup.** Stage 4's GR00T result is one fine-tune on 1,000
+  demonstrations (a second on 2,000 was no better); its failure labels come from the judge
+  alone and have not been checked against recordings.
+- **The VLA only works with the controller that recorded its demonstrations.** Through
+  NVIDIA's controller it solves none of 256 layouts (D-059, D-060).
 
 ## Roadmap
 

@@ -72,6 +72,20 @@ parser.add_argument(
     help="diagnostic: >0 keeps the arms' last targets when no arm target in a chunk moves "
     "farther than this (rad) from them",
 )
+parser.add_argument(
+    "--vel-scale",
+    default="1,1,1",
+    help="diagnostic: factors on the policy's velocity command (vx, vy, yaw rate) before the "
+    "low level gets it, to test how a controller's response to commands changes the outcome",
+)
+parser.add_argument(
+    "--state-shift",
+    type=Path,
+    default=None,
+    help="diagnostic: a JSON list of 43 offsets (rad, in the state's joint order) added to the "
+    "joint readings the policy is given, to test how the posture it reads changes the outcome; "
+    "the robot and the dump keep the measured values",
+)
 add_launcher_args(parser)
 args, overrides = parser.parse_known_args()
 
@@ -253,6 +267,15 @@ def main() -> None:
         origins = base.scene.env_origins
         unit = torch.tensor([0.0, 0.0, 0.0, 1.0], device=dev)
         max_frames = round(args.max_s * FPS)
+        vel_scale = [float(x) for x in args.vel_scale.split(",")]
+        if len(vel_scale) != 3:
+            raise ValueError("--vel-scale takes three factors: vx,vy,yaw rate")
+        vel_scale_t = torch.tensor(vel_scale, device=dev)
+        state_shift = None
+        if args.state_shift is not None:
+            state_shift = np.asarray(json.loads(args.state_shift.read_text()), dtype=np.float32)
+            if state_shift.shape != (len(joint_ids),):
+                raise ValueError(f"--state-shift takes {len(joint_ids)} offsets")
         judge_params = JudgeParams(max_s=args.max_s)
         palm_ids = [robot.body_names.index(f"{s}_hand_palm_link") for s in ("left", "right")]
 
@@ -327,7 +350,8 @@ def main() -> None:
                         images = rgb.cpu().numpy()
                         state = tt(robot.data.joint_pos)[:, joint_ids].cpu().numpy()
                         tc = time.perf_counter()
-                        chunk = policy.act(images, state, texts, k, args.execute + 1)
+                        seen = state if state_shift is None else state + state_shift
+                        chunk = policy.act(images, seen, texts, k, args.execute + 1)
                         call_s += time.perf_counter() - tc
                         calls += 1
                         if args.dump is not None:
@@ -338,6 +362,7 @@ def main() -> None:
                                 tt(robot.data.root_pos_w)[:m].cpu().numpy()
                                 - origins[:m].cpu().numpy()
                             )
+                            dump["pelvis_quat"].append(tt(robot.data.root_quat_w)[:m].cpu().numpy())
                             if len(dump["images"]) < args.dump_images:
                                 dump["images"].append(images[:m])
                         if args.arm_hold > 0:  # keep the arms still unless asked to move
@@ -362,7 +387,7 @@ def main() -> None:
                         a = torch.as_tensor(a, device=dev)
                         hl.arm_hand[:, arm_hand_cols] = a[:, :28]
                         hl.body_goal[:] = torch.cat([a[:, 31:32], a[:, 28:31]], dim=1)
-                        hl.velocity[:] = a[:, 32:35]
+                        hl.velocity[:] = a[:, 32:35] * vel_scale_t
                         hl.apply()
                         obs, _, _, _ = venv.step(controller(obs) if nv is None else nv.act())
                         t += CONTROL_DT
@@ -396,7 +421,8 @@ def main() -> None:
             "between": args.between,
             "server": None if args.policy == "replay" else f"{args.host}:{args.port}",
             "controller_run": str(args.run), "low_level": args.low_level,
-            "execute_frames": args.execute, "arm_hold": args.arm_hold,
+            "execute_frames": args.execute, "arm_hold": args.arm_hold, "vel_scale": vel_scale,
+            "state_shift": None if state_shift is None else state_shift.tolist(),
             "max_s": args.max_s, "judge": judge_params.__dict__,
             "render_seed": args.render_seed, "episodes": len(results), "success": ok,
             "success_ci95": [lo, hi], "labels": labels, "results": results,
