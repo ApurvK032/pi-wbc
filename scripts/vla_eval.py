@@ -51,6 +51,13 @@ parser.add_argument("--execute", type=int, default=8, help="frames executed per 
 parser.add_argument("--max-s", type=float, default=60.0)
 parser.add_argument("--render-seed", type=int, default=0)
 parser.add_argument("--gif", type=Path, default=None, help="save each episode's head camera here")
+parser.add_argument(
+    "--hero-gif",
+    type=Path,
+    default=None,
+    help="with --num-envs 1: save each episode as a clip here, a camera across the table beside "
+    "the pictures the policy was given, one frame per policy call, played at twice real speed",
+)
 RUN = "logs/rsl_rl/pi_wbc_g1_student/slurm-5628865-full-range-long-r"
 parser.add_argument("--low-level", choices=["ours", "nvidia"], default="ours",
                     help="the controller under the policy's commands (D-046)")  # fmt: skip
@@ -131,6 +138,34 @@ def parse_seeds(text: str) -> list[int]:
         a, b = (int(x) for x in text.split("-"))
         return list(range(a, b + 1))
     return [int(x) for x in text.split(",")]
+
+
+HERO_EYE, HERO_TARGET = (0.75, -1.15, 1.35), (-0.45, 0.05, 0.9)  # expert_rollout.py's "hero"
+HERO_SIZE, HERO_PANEL, HEAD_PANEL = (640, 400), (480, 300), (400, 300)
+
+
+def hero_camera_cfg():
+    """A fixed camera across the table, front right, that sees the robot, the hand and both
+    bins (the view of scripts/expert_rollout.py --cam hero), for --hero-gif."""
+    import isaaclab.sim as sim_utils
+    from isaaclab.sensors import CameraCfg
+    from scipy.spatial.transform import Rotation
+
+    f = np.asarray(HERO_TARGET, float) - np.asarray(HERO_EYE, float)
+    f /= np.linalg.norm(f)
+    left = np.cross([0.0, 0.0, 1.0], f)
+    left /= np.linalg.norm(left)
+    rot = Rotation.from_matrix(np.stack([f, left, np.cross(f, left)], axis=1)).as_quat()
+    return CameraCfg(
+        prim_path="{ENV_REGEX_NS}/hero_cam",
+        update_period=0.0,
+        width=HERO_SIZE[0],
+        height=HERO_SIZE[1],
+        data_types=["rgb"],
+        spawn=sim_utils.PinholeCameraCfg(focal_length=18.0, clipping_range=(0.05, 30.0)),
+        offset=CameraCfg.OffsetCfg(pos=HERO_EYE, rot=tuple(rot), convention="world"),
+        renderer_cfg=NewtonWarpRendererCfg(enable_shadows=True),
+    )
 
 
 class ReplayPolicy:
@@ -239,9 +274,13 @@ def main() -> None:
     # rendered only when asked (the scene updates sensors lazily); a long update period would
     # leave every environment "up to date" and force_recompute would then render nothing
     env_cfg.scene.head_cam = A.head_camera_cfg(NewtonWarpRendererCfg(enable_shadows=True))
+    if args.hero_gif is not None:
+        if n != 1:
+            raise ValueError("--hero-gif records one robot at a time: use --num-envs 1")
+        env_cfg.scene.hero_cam = hero_camera_cfg()
     policy = (ReplayPolicy(args.recordings, args.replay_rate) if args.policy == "replay"
               else GrootPolicy(args.host, args.port))  # fmt: skip
-    results, gif_frames = [], {}
+    results, gif_frames, hero_frames = [], {}, {}
     with launch_simulation(env_cfg, args):
         env = gym.make(TASK, cfg=env_cfg)
         venv = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
@@ -264,6 +303,11 @@ def main() -> None:
                          "left_hand", "right_hand") for j in E.ACTION_GROUPS[g]]  # fmt: skip
         looks_out = A.LookRenderer(cam, n)
         looks_out.install_textures()
+        hero = hero_out = None
+        if args.hero_gif is not None:  # the same floor, table and walls as the head camera sees
+            hero = base.scene["hero_cam"]
+            hero_out = A.LookRenderer(hero, n)
+            hero_out.install_textures()
         origins = base.scene.env_origins
         unit = torch.tensor([0.0, 0.0, 0.0, 1.0], device=dev)
         max_frames = round(args.max_s * FPS)
@@ -301,6 +345,8 @@ def main() -> None:
             policy.reset(seeds_p)
             looks = [A.sample_look(s, args.render_seed) for s in seeds_p]
             looks_out.set_looks(looks)
+            if hero_out is not None:
+                hero_out.set_looks(looks)
             # the sun: the renderer turned each scene by its scene_yaw under one sun from -x
             # (D-043), so seen from the unturned scene the light comes from -x turned by
             # -scene_yaw. Newton has one sun: each episode's camera is rendered with its own.
@@ -376,6 +422,12 @@ def main() -> None:
                             for i in range(m):
                                 if not judge.done[i]:
                                     gif_frames.setdefault(seeds[i], []).append(images[i, ::2, ::2])
+                        if hero is not None:  # one robot: its sun, and its light on the image
+                            hero_out.ctx.lights_orientation.assign(suns[0])
+                            hero.update(1.0 / FPS, force_recompute=True)
+                            view = tt(hero.data.output["rgb"])[:1, ..., :3]
+                            view = A.apply_light(view, gain, tint)[0].cpu().numpy()
+                            hero_frames.setdefault(seeds[0], []).append((view, images[0]))
                     for sub in range(FRAME_STEP):
                         i = k % args.execute
                         if policy.per_step:
@@ -435,6 +487,27 @@ def main() -> None:
                 imgs = [Image.fromarray(f) for f in frames]
                 imgs[0].save(args.gif / f"{s}.gif", save_all=True, append_images=imgs[1:],
                              duration=1000 // FPS * args.execute, loop=0)  # fmt: skip
+        if args.hero_gif is not None:
+            from PIL import Image
+
+            args.hero_gif.mkdir(parents=True, exist_ok=True)
+            for s, frames in hero_frames.items():
+                imgs = []
+                for view, head in frames:  # the camera across the table | what the policy got
+                    both = Image.new("RGB", (HERO_PANEL[0] + HEAD_PANEL[0], HERO_PANEL[1]))
+                    both.paste(Image.fromarray(view).resize(HERO_PANEL, Image.LANCZOS), (0, 0))
+                    both.paste(Image.fromarray(head).resize(HEAD_PANEL, Image.LANCZOS),
+                               (HERO_PANEL[0], 0))  # fmt: skip
+                    imgs.append(both)
+                # one palette for the whole clip and no dithering: half the file of PIL's default
+                picks = imgs[:: max(1, len(imgs) // 8)][:8]
+                sheet = Image.new("RGB", (both.width, both.height * len(picks)))
+                for j, x in enumerate(picks):
+                    sheet.paste(x, (0, both.height * j))
+                palette = sheet.quantize(256, Image.Quantize.MEDIANCUT, dither=Image.Dither.NONE)
+                imgs = [x.quantize(palette=palette, dither=Image.Dither.NONE) for x in imgs]
+                imgs[0].save(args.hero_gif / f"{s}.gif", save_all=True, append_images=imgs[1:],
+                             duration=1000 // FPS * args.execute // 2, loop=0)  # fmt: skip
         env.close()
 
 
