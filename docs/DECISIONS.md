@@ -73,6 +73,8 @@ items at the [end](#open-items)):
 | [D-061](#d-061-run-5-gr00t-trained-on-nvidias-controllers-demonstrations-solves-25-through-it-and-none-through-ours-2026-12-12) | Run 5: GR00T trained on NVIDIA's controller's demonstrations solves 25% through it and none through ours | 2026-12-12 |
 | [D-062](#d-062-run-5-fails-in-its-walk-up-to-the-table-from-the-experts-stance-it-solves-30-of-32-layouts-2026-12-12) | Run 5 fails in its walk up to the table: from the expert's stance it solves 30 of 32 layouts (amended by D-063) | 2026-12-12 |
 | [D-063](#d-063-stage-4-audited-corrections-to-d-057-to-d-062-2026-12-12) | Stage 4 audited: corrections to D-057 to D-062 | 2026-12-12 |
+| [D-064](#d-064-snapping-gr00ts-weak-velocity-commands-does-not-tighten-its-walk-up-2026-12-12) | Snapping GR00T's weak velocity commands does not tighten its walk-up | 2026-12-12 |
+| [D-065](#d-065-stage-4-closes-with-gr00t-n16-π05-moves-to-the-end-2026-12-12) | Stage 4 closes with GR00T N1.6; π0.5 moves to the end | 2026-12-12 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2052,6 +2054,57 @@ items at the [end](#open-items)):
   - Compute: about 20 minutes of the workstation's GPU for the batch checks.
   Files: [results/stage4/walk_up/](../results/stage4/walk_up/) (`stance-*.json` and
   `batch-check.json` remade).
+
+## D-064: Snapping GR00T's weak velocity commands does not tighten its walk-up (2026-12-12)
+
+- **What:** a diagnostic option in [scripts/vla_eval.py](../scripts/vla_eval.py),
+  `--snap-velocity` (off by default), makes the policy's velocity commands look like the
+  expert's, which are zero or at least 0.15 m/s (0.15 rad/s for turning): a component below
+  half that minimum becomes zero, and one between half the minimum and the minimum becomes
+  the minimum. On validation layouts 40000-40031 (the workstation, eight robots at a time,
+  code 27c68e0), beside D-062's runs without it:
+
+  | | Solved, alone | Solved, snapped | Stance within 6 cm, alone | Snapped | Median sideways error, alone | Snapped |
+  |---|---:|---:|---:|---:|---:|---:|
+  | Run 5 through NVIDIA's controller | 10 and 15 of 32 | 13 of 32 | 8 of 31 and 12 of 30 | 7 of 32 | 12.1 and 7.7 cm | 9.9 cm |
+  | Run 2 through our controller | 22 of 32 | 24 of 32 | 26 of 32 | 24 of 31 | 3.0 cm | 3.3 cm |
+
+  Layout by layout no change is shown: for run 5, 9 layouts against 6 (p = 0.61) and 3
+  against 5 (p = 0.73) against its two earlier runs; for run 2, 6 against 4 (p = 0.75).
+- **Why:** D-062 left one lead for run 5's inexact walk-up: GR00T sends weak commands that
+  both controllers take as "stand" where the expert sends a firm one. If that were the cause,
+  turning the weak commands into firm ones or into none should tighten the stance. It does
+  not, for either model. The sideways error is in where the firm commands themselves end.
+- **Cost:** 32 layouts and one run per setting, where one layout's outcome changes a lot from
+  run to run (D-062), so a small effect would not show; the stance, measured on every
+  episode, does not move either. Why run 5's walk-up is less exact than run 2's stays open.
+  13 minutes of the workstation's GPU. Files:
+  [results/stage4/walk_up/](../results/stage4/walk_up/) (`run5-nvidia-snap.json`,
+  `run2-ours-snap.json`, `stance-*-snap.json`).
+
+## D-065: Stage 4 closes with GR00T N1.6; π0.5 moves to the end (2026-12-12)
+
+- **What:** stage 4's finish line (success rates with Wilson intervals on frozen test layouts,
+  failure labels and clips) is met for GR00T N1.6: run 2's checkpoint 20,000 solves 267 of the
+  384 test layouts through our controller (69.5%, 64.8-73.9%, D-056), every episode has the
+  shared judge's label, and a clip of one of its successes is on the front page (one of
+  run 5's failures is on the results page).
+  π0.5, the plan's second model, is not started. It moves to the end of the project, after
+  stage 5, and is optional there. Stage 5 starts.
+- **Why:** stage 5 is what answers the project's question (which layer fails, and does the
+  controller matter). The audit (D-063) found that what the stage 4 results lack is a second
+  training seed, not a second model. π0.5 is about a week of work on its own: LeRobot's π0.5
+  takes at most 32 state and 32 action values (ours: 43 and 35), so it needs a new export,
+  then an install on the cluster and a gated tokenizer.
+- **Cost:** stage 4 ends with one VLA, and the plan's comparison of two models is not made
+  unless the end leaves time for it. What stage 4 hands to stage 5:
+  - two pairs of a GR00T and the controller it was trained through: run 2 with ours, run 5
+    with NVIDIA's (D-061);
+  - the tools: the shared judge, per-step recordings (`--dump`), the stance measure, the
+    hand-over and snap diagnostics, the batch check;
+  - the open points: one training run per setup, sampling that is not seeded, each layout run
+    once, and no cause yet for run 5's inexact walk-up (D-062 to D-064). The weights of runs 3
+    and 4 are on the cluster's scratch storage only (D-058).
 
 ## Open items
 

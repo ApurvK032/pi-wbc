@@ -2,7 +2,8 @@
 
 Stage 4 fine-tunes a vision-language-action model on stage 3's demonstrations and tests it in
 closed loop (draft plan: [STAGE4_DESIGN.md](../../docs/STAGE4_DESIGN.md)). Every result file in
-this folder records the commit, package versions and GPU it came from.
+this folder records the commit, package versions and GPU it came from. The stage closed with
+GR00T N1.6; π0.5, the plan's second model, was moved to the end of the project (D-065).
 
 ## One judge for every high level (D-052)
 
@@ -462,6 +463,22 @@ call, up to 0.28 s later):
   layouts, one checkpoint per run, on the workstation; the "spot" is the expert's mean stance
   for a hand, a rough ruler (in the hand-over runs 2 and 2 of 32 stances measure more than
   6 cm from it).
+
+**Snapping the weak velocity commands changes nothing** (D-064). The expert's velocity
+commands are zero or at least 0.15 m/s; GR00T also sends weaker ones, which both controllers
+take as "stand". With `--snap-velocity` (a component below 0.075 becomes zero, one between
+0.075 and 0.15 becomes 0.15) on the same 32 layouts:
+
+| | Solved, alone | Solved, snapped | Stance within 6 cm, alone | Snapped |
+|---|---:|---:|---:|---:|
+| Run 5 through NVIDIA's controller | 10 and 15 of 32 | 13 of 32 | 8 of 31 and 12 of 30 | 7 of 32 |
+| Run 2 through our controller | 22 of 32 | 24 of 32 | 26 of 32 | 24 of 31 |
+
+No change is shown for either (run 5: 9 layouts to 6, p = 0.61, and 3 to 5, p = 0.73; run 2:
+6 to 4, p = 0.75), and the median sideways error does not move (9.9 cm against 12.1 and 7.7;
+3.3 against 3.0). The weak commands are not why run 5 stands in the wrong place. Files:
+`run5-nvidia-snap.json`, `run2-ours-snap.json` and their `stance-*` files in
+[walk_up/](walk_up/).
 
 The stance table, the batch check and the lines on the hand and on "no difference shown" were
 corrected after an audit (D-063): the first version measured both hands from one spot (17 of

@@ -99,6 +99,8 @@ Results: [results/stage1](../results/stage1/README.md); design: [STAGE1_DESIGN.m
   else on MSI.
 - **Done when** success rates with Wilson intervals on frozen test layouts, failure labels and
   GIFs exist.
+- Closed with GR00T N1.6 on 2026-12-12; π0.5 was moved to the end of the project, after
+  stage 5 ([D-065](DECISIONS.md)).
 
 ### Stage 5: Study and release (~1 week)
 
