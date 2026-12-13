@@ -99,8 +99,9 @@ parser.add_argument(
     type=Path,
     default=None,
     help="diagnostic, with --policy groot at 50 fps: each layout's recorded episode in this folder "
-    "is replayed until its arm starts to rise (its `raise` phase), then the policy takes over, to "
-    "test the policy from the stance the recording reached",
+    "is replayed until its arm starts to rise (its `raise` phase), then the policy takes over at "
+    "its next call (up to --execute - 1 steps later), to test the policy from the stance the "
+    "recording reached; the recordings must be made through the same --low-level",
 )
 add_launcher_args(parser)
 args, overrides = parser.parse_known_args()
@@ -212,10 +213,12 @@ class ReplayPolicy:
 
 
 def raise_step(folder: Path, seed: int) -> int:
-    """The control step at which a recorded episode's arm starts to rise (0 if it never does)."""
+    """The control step at which a recorded episode's arm starts to rise."""
     d = np.load(folder / f"{seed}.npz")
     rising = d["phase"] == list(json.loads(str(d["meta"]))["phases"]).index("raise")
-    return int(np.argmax(rising)) if rising.any() else 0
+    if not rising.any():
+        raise ValueError(f"the recording of layout {seed} never raises an arm: no hand-over")
+    return int(np.argmax(rising))
 
 
 class GrootPolicy:
@@ -438,7 +441,9 @@ def main() -> None:
                                 tt(robot.data.root_pos_w)[:m].cpu().numpy()
                                 - origins[:m].cpu().numpy()
                             )
-                            dump["pelvis_quat"].append(tt(robot.data.root_quat_w)[:m].cpu().numpy())
+                            dump["pelvis_quat"].append(
+                                tt(robot.data.root_quat_w)[:m].cpu().numpy().copy()
+                            )
                             if len(dump["images"]) < args.dump_images:
                                 dump["images"].append(images[:m])
                         if args.arm_hold > 0:  # keep the arms still unless asked to move
@@ -483,7 +488,7 @@ def main() -> None:
                                 (tt(robot.data.root_pos_w)[:m] - origins[:m]).cpu().numpy()
                             )
                             dump["step_pelvis_quat"].append(
-                                tt(robot.data.root_quat_w)[:m].cpu().numpy()
+                                tt(robot.data.root_quat_w)[:m].cpu().numpy().copy()
                             )
                             dump["step_objects"].append(scene[2][:m])
                             dump["step_palms"].append(scene[3][:m])
@@ -520,6 +525,7 @@ def main() -> None:
             "execute_frames": args.execute, "arm_hold": args.arm_hold, "vel_scale": vel_scale,
             "state_shift": None if state_shift is None else state_shift.tolist(),
             "approach_recordings": None if approach is None else str(args.approach_recordings),
+            "num_envs": n,
             "max_s": args.max_s, "judge": judge_params.__dict__,
             "render_seed": args.render_seed, "episodes": len(results), "success": ok,
             "success_ci95": [lo, hi], "labels": labels, "results": results,
