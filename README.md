@@ -67,7 +67,8 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
 > measurable gain, and the same model through NVIDIA's controller solves none of 256 validation
 > layouts, because it had learned our controller's posture as part of its cue to reach. A second
 > GR00T, trained the same way on demonstrations through NVIDIA's controller, solves 65 of 256
-> through NVIDIA's and none through ours. π0.5 and the failure study are still to come
+> through NVIDIA's and none through ours; its failures are in the walk up to the table, and
+> from the expert's stance it solves 30 of 32. π0.5 and the failure study are still to come
 > ([roadmap](#roadmap)).
 
 **Contents:** [Highlights](#highlights) · [The project](#the-project) ·
@@ -122,12 +123,18 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
   through ours and 64-65 through NVIDIA's, where the first solves 173 through ours (124
   layouts against 16, p = 7e-22). The scripted expert does slightly better through NVIDIA's
   controller, so a controller's worth under an expert does not carry over to a learned policy.
-  One training run each; which part of the pipeline costs the difference is not isolated
-  (D-061).
+  One training run each (D-061).
+- **The difference is traced to one phase.** The second GR00T stands at the right distance
+  from the table but often 10-20 cm to one side, and then its hand comes down on a
+  neighbouring object. With the expert's recorded commands for the walk-up and the model for
+  everything after, it solves 30 of 32 layouts (alone: 10 and 15), level with the first
+  GR00T through our controller under the same test (28 of 32). Reach, grasp, carry and
+  placement work through both controllers; what differs is how exactly each VLA walks up
+  (D-062, 32 layouts).
 - **Evaluated like a study, not a demo.** Three training seeds per configuration, development
   seeds for choices and frozen test seeds reported in full for every candidate recipe (one
   problem first seen there led to D-024), 95% Wilson intervals, and result files stamped with
-  their commit, code hash, package versions and GPU. 61 decisions are logged with what each one
+  their commit, code hash, package versions and GPU. 62 decisions are logged with what each one
   cost.
 - **Debugged in the open.** Four problems were found and fixed on the way (slow walking, falls at
   full arm ranges, too short a history, lost turning), each traced to its cause with an
@@ -158,7 +165,8 @@ same VLA as a baseline. Stage 4 found that this swap alone does not compare the 
 VLA trained on demonstrations through one controller fails through the other, in both
 directions (D-059 to D-061), so the comparison pairs each controller with a VLA trained
 through it. The first such pair solves 173 of 256 validation layouts on our controller and 65
-on NVIDIA's (one training run each).
+on NVIDIA's (one training run each), and the difference is in how exactly each VLA walks up to
+the table, not in the reach, the carry or the controller's balance (D-062).
 
 **Stack:** Isaac Lab 3.0 on the Newton physics engine (NVIDIA Warp) · rsl_rl (PPO and
 distillation) · PyTorch · ONNX Runtime · MuJoCo 3.12 · Isaac Sim 6.2 (PhysX) · Slurm and
@@ -394,6 +402,8 @@ the expert sent. Closed loop through the stage 1 controller, judged like the exp
 | run 4 through NVIDIA's controller | validation, 256 | 13 / 37 (5.1% / 14.5%) | 3.0-8.5% / 10.7-19.3% |
 | run 5: run 2's recipe on demonstrations through NVIDIA's controller, tested through NVIDIA's, checkpoints 18,000 / 20,000 (D-061) | validation, 256 | 64 / 65 (25.0% / 25.4%) | 20.1-30.6% / 20.4-31.1% |
 | run 5 through our controller | validation, 256 | 0 / 0 | 0.0-1.5% |
+| run 5 through NVIDIA's controller, the expert's walk-up then the model (D-062) | validation, the first 32, on the workstation | 30 (93.8%) | 79.9-98.3% |
+| run 2 through ours, the same test | validation, the first 32, on the workstation | 28 (87.5%) | 71.9-95.0% |
 
 - **Run 1's failure was drift, not perception.** The robot walked to the table and stood there:
   each arm prediction started from the measured angles, was off by about 0.02 rad the same way,
@@ -427,10 +437,16 @@ the expert sent. Closed loop through the stage 1 controller, judged like the exp
   p = 7e-22). It mostly fails by pushing another object early in the episode (107 and 100
   episodes, against 40 and 31). The expert itself does slightly better through NVIDIA's
   controller (96.4% against 92.8%), so the order under a learned policy is not the order under
-  the expert. Why is not isolated: one training run each, and no failure was watched (D-061).
+  the expert (D-061).
+- **Run 5 fails in its walk up to the table.** Recorded step by step on 32 layouts, it stops
+  at the right distance but often 10-20 cm to one side: within 6 cm of the expert's spot it
+  solves 17 of 19 episodes, farther off 8 of 42. With the expert's recorded commands for the
+  walk-up and run 5 for the rest it solves 30 of 32 (alone: 10 and 15), and run 2 through
+  ours 28 of 32 (alone: 22). The evaluation loop, the batch size and the choice of hand are
+  ruled out; why run 5's walk-up is less exact is not known (D-062).
 - **One training run per setup.** One seed each; run 2's two late checkpoints are not shown
   to differ (p = 0.10), and the choice between them was made on validation before the test
-  layouts were run. Details: [results/stage4](results/stage4/README.md) (D-055 to D-061).
+  layouts were run. Details: [results/stage4](results/stage4/README.md) (D-055 to D-062).
 
 ## What went wrong on the way, and the fixes
 
@@ -533,7 +549,8 @@ docstring; times on the RTX 4070):
 - **A VLA only works with the controller that recorded its demonstrations.** Through
   NVIDIA's controller ours solves none of 256 layouts, and one trained on NVIDIA's
   demonstrations solves none through ours (D-059 to D-061). The two matched pairs (173 and 65
-  of 256) are one training run each.
+  of 256) are one training run each, and the walk-up diagnosis (D-062) is 32 layouts on the
+  workstation.
 
 ## Roadmap
 

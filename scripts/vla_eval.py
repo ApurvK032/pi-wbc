@@ -69,7 +69,8 @@ parser.add_argument(
     type=Path,
     default=None,
     help="save every policy call's state and actions (and the first calls' "
-    "images) here, one .npz per batch, to compare with the dataset",
+    "images) here, one .npz per batch, to compare with the dataset; also every control step's "
+    "joint, pelvis, palm and object positions (the step_* arrays), to see how an episode fails",
 )
 parser.add_argument("--dump-images", type=int, default=3, help="policy calls with images saved")
 parser.add_argument(
@@ -92,6 +93,14 @@ parser.add_argument(
     help="diagnostic: a JSON list of 43 offsets (rad, in the state's joint order) added to the "
     "joint readings the policy is given, to test how the posture it reads changes the outcome; "
     "the robot and the dump keep the measured values",
+)
+parser.add_argument(
+    "--approach-recordings",
+    type=Path,
+    default=None,
+    help="diagnostic, with --policy groot at 50 fps: each layout's recorded episode in this folder "
+    "is replayed until its arm starts to rise (its `raise` phase), then the policy takes over, to "
+    "test the policy from the stance the recording reached",
 )
 add_launcher_args(parser)
 args, overrides = parser.parse_known_args()
@@ -202,6 +211,13 @@ class ReplayPolicy:
         return np.stack(out)
 
 
+def raise_step(folder: Path, seed: int) -> int:
+    """The control step at which a recorded episode's arm starts to rise (0 if it never does)."""
+    d = np.load(folder / f"{seed}.npz")
+    rising = d["phase"] == list(json.loads(str(d["meta"]))["phases"]).index("raise")
+    return int(np.argmax(rising)) if rising.any() else 0
+
+
 class GrootPolicy:
     """A GR00T policy server (GR00T's run_gr00t_server.py): its ZeroMQ + msgpack protocol."""
 
@@ -280,6 +296,11 @@ def main() -> None:
         env_cfg.scene.hero_cam = hero_camera_cfg()
     policy = (ReplayPolicy(args.recordings, args.replay_rate) if args.policy == "replay"
               else GrootPolicy(args.host, args.port))  # fmt: skip
+    approach = None
+    if args.approach_recordings is not None:
+        if args.policy != "groot" or FPS != 50:
+            raise ValueError("--approach-recordings goes with --policy groot and --fps 50")
+        approach = ReplayPolicy(args.approach_recordings, 50)
     results, gif_frames, hero_frames = [], {}, {}
     with launch_simulation(env_cfg, args):
         env = gym.make(TASK, cfg=env_cfg)
@@ -343,6 +364,9 @@ def main() -> None:
             if nv is not None:
                 nv.reset()
             policy.reset(seeds_p)
+            if approach is not None:
+                approach.reset(seeds_p)
+                handover = np.array([raise_step(args.approach_recordings, s) for s in seeds_p])
             looks = [A.sample_look(s, args.render_seed) for s in seeds_p]
             looks_out.set_looks(looks)
             if hero_out is not None:
@@ -400,6 +424,12 @@ def main() -> None:
                         chunk = policy.act(images, seen, texts, k, args.execute + 1)
                         call_s += time.perf_counter() - tc
                         calls += 1
+                        if approach is not None and (k < handover).any():
+                            # the recording's commands until its arm starts to rise
+                            chunk = np.array(chunk)
+                            early = k < handover
+                            recorded = approach.act(images, seen, texts, k, args.execute + 1)
+                            chunk[early] = recorded[early]
                         if args.dump is not None:
                             dump["frame"].append(k)
                             dump["state"].append(state[:m])
@@ -443,7 +473,20 @@ def main() -> None:
                         hl.apply()
                         obs, _, _, _ = venv.step(controller(obs) if nv is None else nv.act())
                         t += CONTROL_DT
-                        judge.step(t, *scene_state())  # every control step
+                        scene = scene_state()
+                        judge.step(t, *scene)  # every control step
+                        if args.dump is not None:
+                            dump["step_joints"].append(
+                                tt(robot.data.joint_pos)[:m, joint_ids].cpu().numpy()
+                            )
+                            dump["step_pelvis"].append(
+                                (tt(robot.data.root_pos_w)[:m] - origins[:m]).cpu().numpy()
+                            )
+                            dump["step_pelvis_quat"].append(
+                                tt(robot.data.root_quat_w)[:m].cpu().numpy()
+                            )
+                            dump["step_objects"].append(scene[2][:m])
+                            dump["step_palms"].append(scene[3][:m])
                     if judge.done[:m].all():
                         break
             judge.finish(t, "time limit")
@@ -451,7 +494,8 @@ def main() -> None:
                 args.dump.mkdir(parents=True, exist_ok=True)
                 arrays = {k: np.stack(v) for k, v in dump.items() if v}
                 np.savez_compressed(args.dump / f"batch-{seeds[0]}.npz", seeds=np.array(seeds),
-                                    execute=args.execute, **arrays)  # fmt: skip
+                                    execute=args.execute, objects=np.array(L.OBJECT_NAMES),
+                                    **arrays)  # fmt: skip
             for i in range(m):
                 r = judge.result(i)
                 results.append({"seed": seeds[i], "instruction": texts[i], **r})
@@ -475,6 +519,7 @@ def main() -> None:
             "controller_run": str(args.run), "low_level": args.low_level,
             "execute_frames": args.execute, "arm_hold": args.arm_hold, "vel_scale": vel_scale,
             "state_shift": None if state_shift is None else state_shift.tolist(),
+            "approach_recordings": None if approach is None else str(args.approach_recordings),
             "max_s": args.max_s, "judge": judge_params.__dict__,
             "render_seed": args.render_seed, "episodes": len(results), "success": ok,
             "success_ci95": [lo, hi], "labels": labels, "results": results,

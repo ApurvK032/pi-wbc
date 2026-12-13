@@ -379,3 +379,77 @@ Files: [closed_loop/run5-ck18000-val-nvidia.json](closed_loop/run5-ck18000-val-n
 [closed_loop/run5-ck20000-val-ours.json](closed_loop/run5-ck20000-val-ours.json); the
 dataset's loader report:
 [../stage3/export/groot-train-v1-nvidia-50fps.json](../stage3/export/groot-train-v1-nvidia-50fps.json).
+
+## Why run 5 fails: its walk up to the table (D-062)
+
+Run 5's checkpoint 20,000 was run again on the workstation, through NVIDIA's controller on
+validation layouts 40000-40031, with the pelvis, palm and object positions saved at every
+control step; run 2's checkpoint 20,000 through our controller on the same layouts stands
+beside it. Eight robots at a time unless said, code b1d5e39 or 3f79da0.
+
+![Run 5 through NVIDIA's controller on layout 40004: the hand comes down on the can beside the target](media/run5_wrong_stance.gif)
+
+*"Pick up the blue bottle and drop it in the black bin", one of six layouts recorded one robot
+at a time. The robot stops with the bottle straight ahead of it, not in front of its right
+hand, and the hand comes down on the yellow can. Left: a camera across the table; right: the
+picture GR00T was given.*
+
+**First, the setup.**
+
+| Check | Result |
+|---|---|
+| The scripted expert through NVIDIA's controller | 32 of 32 solved |
+| Its recorded commands replayed through the evaluation loop (50 fps, 15 steps per call) | 32 of 32 |
+| Run 5 alone, eight robots at a time | 10 of 32 (the cluster's run on these layouts: 11) |
+| Run 5 alone, one robot at a time | 15 of 32 (against the run above: 9 layouts to 4, p = 0.27) |
+| The policy server asked about the same observations alone and in a batch of eight | 0.46% of 12,600 values differ by more than three standard errors (0.3% by chance) |
+
+The loop and the batch size are not the cause, and one layout's outcome changes a lot from run
+to run: only 6 layouts are solved in both of run 5's runs.
+
+**Where the robot stands when its arm comes up** ([script](../../scripts/vla_stance.py)). The
+expert has the target 0.46 m ahead of its pelvis and 0.15 m toward its working hand (0.45 and
+0.16 m through ours). Sideways distance from that spot, for the hand the policy used:
+
+| Sideways from the spot | Run 5 through NVIDIA's controller (two runs, 61 episodes) | Run 2 through ours (32 episodes) |
+|---|---:|---:|
+| up to 6 cm | 17 of 19 solved | 17 of 23 solved |
+| 6 to 10 cm | 7 of 13 | 2 of 4 |
+| 10 to 20 cm | 1 of 20 | 3 of 5 |
+| more than 20 cm | 0 of 9 | none |
+| Median | 12.6 and 8.1 cm | 2.9 cm |
+
+Both stand at the right distance from the table (about 2 cm off). Run 5 is within 6 cm
+sideways in 19 of 61 episodes, run 2 in 23 of 32. Run 5 never raised an arm in 3 more episodes.
+
+**The direct test: the expert walks up, the policy does the rest** (`--approach-recordings`:
+the expert's recorded commands until its arm starts to rise, then the policy):
+
+| | Alone | The expert's walk-up, then the policy | 95% CI |
+|---|---:|---:|---|
+| Run 5 through NVIDIA's controller | 10 and 15 of 32 | 30 of 32 (93.8%) | 79.9-98.3% |
+| Run 2 through our controller | 22 of 32 | 28 of 32 (87.5%) | 71.9-95.0% |
+
+- **Run 5's failures are in the walk-up.** With the expert's walk-up it solves 20 layouts it
+  did not and loses none (p = 2e-6; against its second run, 16 to 1, p = 3e-4). Reach, grasp,
+  carry, the walk to the bin and the placement all work.
+- **From the expert's stance the two pairs are level** (30 and 28 of 32; 4 layouts to 2,
+  p = 0.69), so the gap between them on the 256 validation layouts (25% against 68%) sits in
+  the first walk to the table. For run 2 the walk-up's gain is not a shown difference (10
+  layouts to 4, p = 0.18).
+- **Not the hand.** Alone, run 5 uses the expert's hand on 22 and 23 of the 32 layouts and
+  run 2 on 12, and run 2 still solves 12 of its 20 other-hand layouts; from the expert's
+  stance both use the expert's hand on all 32. The hand follows from where the robot stands.
+- **Not the controller's footwork.** In the demonstrations the expert is within about 1 cm of
+  its final stance a second after it first stops, through either controller. Run 5's sideways
+  error is already there when its last firm walking command ends, and it then waits about 5 s
+  without correcting it (one-off scripts, not in the repository).
+- **Not known:** why run 5's walk-up is less exact than run 2's. And this is 32 layouts, one
+  checkpoint per run, on the workstation; the "spot" is the expert's mean stance, a rough
+  ruler (in the hand-over runs 8 and 4 of 32 stances measure more than 6 cm from it).
+
+Files: [walk_up/](walk_up/): the runs (`run5-nvidia.json`, `run5-nvidia-single.json`,
+`run5-nvidia-handover.json`, `run2-ours.json`, `run2-ours-handover.json`), each one's stances
+(`stance-*.json`), the expert and its replay (`expert-nvidia.json`, `replay-nvidia.json`; the
+recordings' hashes are in `expert-nvidia-recordings-sha256.txt`), the batch check
+(`batch-check.json`) and the six recorded layouts (`run5-nvidia-clips.json`).
