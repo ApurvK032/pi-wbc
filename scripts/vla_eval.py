@@ -95,6 +95,13 @@ parser.add_argument(
     "the robot and the dump keep the measured values",
 )
 parser.add_argument(
+    "--snap-velocity",
+    action="store_true",
+    help="diagnostic: snap the policy's velocity commands to what the scripted expert sends "
+    "(pi_wbc.stage3.navigate: zero, or at least 0.15 m/s or rad/s): a component below half that "
+    "minimum becomes zero, one between half the minimum and the minimum becomes the minimum",
+)
+parser.add_argument(
     "--approach-recordings",
     type=Path,
     default=None,
@@ -130,6 +137,7 @@ from pi_wbc.stage3 import appearance as A  # noqa: E402
 from pi_wbc.stage3 import export as E  # noqa: E402
 from pi_wbc.stage3 import layout as L  # noqa: E402
 from pi_wbc.stage3.judge import Judge, JudgeParams  # noqa: E402
+from pi_wbc.stage3.navigate import DEFAULT as NAV  # noqa: E402
 from pi_wbc.stats import wilson_interval  # noqa: E402
 from pi_wbc.tasks.g1_pick_place import HighLevel  # noqa: E402
 
@@ -339,6 +347,7 @@ def main() -> None:
         if len(vel_scale) != 3:
             raise ValueError("--vel-scale takes three factors: vx,vy,yaw rate")
         vel_scale_t = torch.tensor(vel_scale, device=dev)
+        snap_min = torch.tensor([NAV.min_speed, NAV.min_speed, NAV.min_turn], device=dev)
         state_shift = None
         if args.state_shift is not None:
             state_shift = np.asarray(json.loads(args.state_shift.read_text()), dtype=np.float32)
@@ -474,7 +483,15 @@ def main() -> None:
                         a = torch.as_tensor(a, device=dev)
                         hl.arm_hand[:, arm_hand_cols] = a[:, :28]
                         hl.body_goal[:] = torch.cat([a[:, 31:32], a[:, 28:31]], dim=1)
-                        hl.velocity[:] = a[:, 32:35] * vel_scale_t
+                        velocity = a[:, 32:35] * vel_scale_t
+                        if args.snap_velocity:  # zero, or at least the expert's minimum
+                            size = velocity.abs()
+                            velocity = torch.where(
+                                size < snap_min / 2,
+                                torch.zeros_like(velocity),
+                                torch.sign(velocity) * torch.maximum(size, snap_min),
+                            )
+                        hl.velocity[:] = velocity
                         hl.apply()
                         obs, _, _, _ = venv.step(controller(obs) if nv is None else nv.act())
                         t += CONTROL_DT
@@ -526,6 +543,7 @@ def main() -> None:
             "state_shift": None if state_shift is None else state_shift.tolist(),
             "approach_recordings": None if approach is None else str(args.approach_recordings),
             "num_envs": n,
+            "snap_velocity": args.snap_velocity,
             "max_s": args.max_s, "judge": judge_params.__dict__,
             "render_seed": args.render_seed, "episodes": len(results), "success": ok,
             "success_ci95": [lo, hi], "labels": labels, "results": results,
