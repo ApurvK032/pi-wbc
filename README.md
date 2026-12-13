@@ -50,9 +50,9 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
 
 **Stage 4 so far, GR00T N1.6 on top**
 
-| **69.5%** | **0 → 156 of 256** | **0** | **173 → 0 of 256** |
+| **69.5%** | **0 → 156 of 256** | **0** | **173 vs 65 of 256** |
 |:---:|:---:|:---:|:---:|
-| of the same 384 test layouts solved by a fine-tuned GR00T N1.6 driving our controller from the head camera and the instruction (95% CI 64.8-73.9%; one training run) | validation layouts solved at the same checkpoint after one change: arm targets predicted as absolute angles, not as changes from the measured ones | falls in the 640 validation and test episodes of the chosen checkpoint | validation layouts solved by the same GR00T when NVIDIA's controller replaces ours under it: the model reads our controller's leg and waist posture as part of its cue to reach |
+| of the same 384 test layouts solved by a fine-tuned GR00T N1.6 driving our controller from the head camera and the instruction (95% CI 64.8-73.9%; one training run) | validation layouts solved at the same checkpoint after one change: arm targets predicted as absolute angles, not as changes from the measured ones | falls in the 640 validation and test episodes of the chosen checkpoint | validation layouts solved by GR00T through our controller and through NVIDIA's, each model trained the same way on demonstrations through its own controller; with the controllers swapped, each solves 0 |
 
 > **Status: stages 1 and 3 of 5 are done.** Stage 1, the whole-body controller: a student policy
 > that sees only what a real G1 measures walks, turns, crouches, leans and keeps its balance
@@ -65,8 +65,10 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
 > episodes, drives the controller from the head camera and solves 267 of 384 unused test
 > layouts (69.5%, 95% CI 64.8-73.9%; one training run). Training on all 2,000 episodes gave no
 > measurable gain, and the same model through NVIDIA's controller solves none of 256 validation
-> layouts, because it had learned our controller's posture as part of its cue to reach. π0.5
-> and the failure study are still to come ([roadmap](#roadmap)).
+> layouts, because it had learned our controller's posture as part of its cue to reach. A second
+> GR00T, trained the same way on demonstrations through NVIDIA's controller, solves 65 of 256
+> through NVIDIA's and none through ours. π0.5 and the failure study are still to come
+> ([roadmap](#roadmap)).
 
 **Contents:** [Highlights](#highlights) · [The project](#the-project) ·
 [How it works](#how-it-works) · [Results](#results) ·
@@ -115,10 +117,17 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
   retrained without those readings solves 13 and 37 of 256 through NVIDIA's controller, and
   only 118-121 through ours, against 173 (D-060): the readings were a real cue, and hiding
   them is not a fix.
+- **Each controller with its own VLA: 173 against 65 of 256.** A second GR00T, trained the
+  same way on the expert's demonstrations through NVIDIA's controller, solves none of 256
+  through ours and 64-65 through NVIDIA's, where the first solves 173 through ours (124
+  layouts against 16, p = 7e-22). The scripted expert does slightly better through NVIDIA's
+  controller, so a controller's worth under an expert does not carry over to a learned policy.
+  One training run each; which part of the pipeline costs the difference is not isolated
+  (D-061).
 - **Evaluated like a study, not a demo.** Three training seeds per configuration, development
   seeds for choices and frozen test seeds reported in full for every candidate recipe (one
   problem first seen there led to D-024), 95% Wilson intervals, and result files stamped with
-  their commit, code hash, package versions and GPU. 60 decisions are logged with what each one
+  their commit, code hash, package versions and GPU. 61 decisions are logged with what each one
   cost.
 - **Debugged in the open.** Four problems were found and fixed on the way (slow walking, falls at
   full arm ranges, too short a history, lost turning), each traced to its cause with an
@@ -146,8 +155,10 @@ or did the controller slip, fall or miss the grasp? And does a more robust contr
 whole-task success? The controller uses the command interface of NVIDIA's Decoupled WBC, the
 controller GR00T is paired with on the G1, so NVIDIA's controller can be swapped in under the
 same VLA as a baseline. Stage 4 found that this swap alone does not compare the controllers: a
-VLA trained on demonstrations through one controller fails through the other (D-059, D-060), so
-the comparison needs a VLA trained with each.
+VLA trained on demonstrations through one controller fails through the other, in both
+directions (D-059 to D-061), so the comparison pairs each controller with a VLA trained
+through it. The first such pair solves 173 of 256 validation layouts on our controller and 65
+on NVIDIA's (one training run each).
 
 **Stack:** Isaac Lab 3.0 on the Newton physics engine (NVIDIA Warp) · rsl_rl (PPO and
 distillation) · PyTorch · ONNX Runtime · MuJoCo 3.12 · Isaac Sim 6.2 (PhysX) · Slurm and
@@ -381,6 +392,8 @@ the expert sent. Closed loop through the stage 1 controller, judged like the exp
 | run 2, checkpoint 20,000, through NVIDIA's controller (D-059) | validation, 256 | 0 | 0.0-1.5% |
 | run 4: no leg and waist readings, checkpoints 18,000 / 20,000 (D-060) | validation, 256 | 121 / 118 (47.3% / 46.1%) | 41.2-53.4% / 40.1-52.2% |
 | run 4 through NVIDIA's controller | validation, 256 | 13 / 37 (5.1% / 14.5%) | 3.0-8.5% / 10.7-19.3% |
+| run 5: run 2's recipe on demonstrations through NVIDIA's controller, tested through NVIDIA's, checkpoints 18,000 / 20,000 (D-061) | validation, 256 | 64 / 65 (25.0% / 25.4%) | 20.1-30.6% / 20.4-31.1% |
+| run 5 through our controller | validation, 256 | 0 / 0 | 0.0-1.5% |
 
 - **Run 1's failure was drift, not perception.** The robot walked to the table and stood there:
   each arm prediction started from the measured angles, was off by about 0.02 rad the same way,
@@ -407,10 +420,17 @@ the expert sent. Closed loop through the stage 1 controller, judged like the exp
   through ours it loses 89 layouts that run 2 solves and gains 34 (p = 7e-7), with three to
   four times as many episodes out of time. So the swap under one VLA measures how well the
   VLA fits the controller, not the controller; a fair comparison needs a VLA trained on
-  NVIDIA's demonstrations too, which is not decided yet (D-060).
+  NVIDIA's demonstrations too (D-060).
+- **Each controller with its own GR00T.** Run 5 is run 2's recipe on the 1,000 demonstrations
+  the expert recorded through NVIDIA's controller. Through ours it solves none of 256 layouts;
+  through NVIDIA's, 64 and 65, against 173 for run 2 through ours (124 layouts against 16,
+  p = 7e-22). It mostly fails by pushing another object early in the episode (107 and 100
+  episodes, against 40 and 31). The expert itself does slightly better through NVIDIA's
+  controller (96.4% against 92.8%), so the order under a learned policy is not the order under
+  the expert. Why is not isolated: one training run each, and no failure was watched (D-061).
 - **One training run per setup.** One seed each; run 2's two late checkpoints are not shown
   to differ (p = 0.10), and the choice between them was made on validation before the test
-  layouts were run. Details: [results/stage4](results/stage4/README.md) (D-055 to D-060).
+  layouts were run. Details: [results/stage4](results/stage4/README.md) (D-055 to D-061).
 
 ## What went wrong on the way, and the fixes
 
@@ -510,8 +530,10 @@ docstring; times on the RTX 4070):
 - **One training run per VLA setup.** Stage 4's GR00T result is one fine-tune on 1,000
   demonstrations (a second on 2,000 was no better); its failure labels come from the judge
   alone and have not been checked against recordings.
-- **The VLA only works with the controller that recorded its demonstrations.** Through
-  NVIDIA's controller it solves none of 256 layouts (D-059, D-060).
+- **A VLA only works with the controller that recorded its demonstrations.** Through
+  NVIDIA's controller ours solves none of 256 layouts, and one trained on NVIDIA's
+  demonstrations solves none through ours (D-059 to D-061). The two matched pairs (173 and 65
+  of 256) are one training run each.
 
 ## Roadmap
 
