@@ -394,6 +394,7 @@ own environments):
 | Validation v1 | 25 | 241 | 191,375 | 241 of 241 | 12 of 12 | all match |
 | Validation v1 | 50 | 241 | 382,630 | 241 of 241 | 12 of 12 | all match |
 | NVIDIA's training v1 | 25 | 1,000 | 929,052 | 1,000 of 1,000 | 12 of 12 | all match |
+| NVIDIA's training v1 (made for stage 4's run 5, D-061) | 50 | 1,000 | 1,857,611 | 1,000 of 1,000 | not converted | all match |
 
 Before stage 4: LeRobot's π0.5 takes at most 32 state and 32 action values (ours: 43 and 35).
 The working hand's 7 targets are exactly open + s x (closed - open) in every recorded step, and

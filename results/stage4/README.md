@@ -302,14 +302,14 @@ How the episodes ended:
   The two checkpoints differ (32 layouts against 8, p = 2e-4).
 - **Hiding the readings is not a fix.** Through our own controller run 4 loses 89 layouts that
   run 2 solves and gains 34 (checkpoint 20,000 of each; p = 7e-7). Three to four times as many
-  episodes run out of time, and objects are pushed earlier (median 18-19 s into the episode,
-  against 29-31 s). The model seems to have used its lower body's posture to tell when to
-  reach; this is read from labels and times, since the cluster runs kept no recordings.
+  episodes run out of time, and other objects are pushed earlier (median 17 s into the
+  episode, against 22-26 s). The model seems to have used its lower body's posture to tell
+  when to reach; this is read from labels and times, since the cluster runs kept no recordings.
 - **The mismatch is larger than the readings.** The same run 4 model solves 46-47% through our
   controller and 5-15% through NVIDIA's. A GR00T trained on demonstrations through one
   controller is fitted to that controller, so swapping the controller under it measures the
   mismatch, not the controller. A fair comparison needs a GR00T trained on NVIDIA's
-  demonstrations as well (D-046's matched set); that is not decided yet.
+  demonstrations as well (D-046's matched set): run 5, below.
 - Run 2's checkpoint 20,000 stays stage 4's GR00T model. Run 4 is a diagnostic: one training
   run, not run on the test layouts.
 
@@ -318,3 +318,64 @@ Files: [closed_loop/run4-ck18000-val-ours.json](closed_loop/run4-ck18000-val-our
 [closed_loop/run4-ck20000-val-ours.json](closed_loop/run4-ck20000-val-ours.json),
 [closed_loop/run4-ck20000-val-nvidia.json](closed_loop/run4-ck20000-val-nvidia.json),
 [closed_loop/run2-ck20000-val-nvidia.json](closed_loop/run2-ck20000-val-nvidia.json).
+
+The push times above were corrected with D-061: the first version (18-19 s against 29-31 s)
+also counted the episodes labelled `knocked`, which the judge ends at the 60 s limit.
+
+## Run 5: a GR00T trained on NVIDIA's controller's demonstrations (D-061)
+
+Run 5 is run 2 with one change: its 1,000 demonstrations are the expert's through NVIDIA's
+controller (stage 3's matched set, exported at 50 fps for this run: 1,857,611 frames), not
+through ours. Both late checkpoints through both controllers on the 256 validation layouts
+(cluster, L40S, code b038186, the same judge and settings as run 4's evaluations):
+
+| GR00T trained on demonstrations through | Tested through our controller | 95% CI | Tested through NVIDIA's controller | 95% CI |
+|---|---:|---|---:|---|
+| ours: run 2, checkpoint 18,000 | 156 of 256 (60.9%) | 54.8-66.7% | not run | |
+| ours: run 2, checkpoint 20,000 | 173 of 256 (67.6%) | 61.6-73.0% | 0 of 256 | 0.0-1.5% |
+| NVIDIA's: run 5, checkpoint 18,000 | 0 of 256 | 0.0-1.5% | 64 of 256 (25.0%) | 20.1-30.6% |
+| NVIDIA's: run 5, checkpoint 20,000 | 0 of 256 | 0.0-1.5% | 65 of 256 (25.4%) | 20.4-31.1% |
+
+How the episodes ended:
+
+| Label | Run 2, ours (18,000 / 20,000) | Run 5, NVIDIA's (18,000 / 20,000) | Run 5, ours (18,000 / 20,000) | Run 2, NVIDIA's (20,000) |
+|---|---:|---:|---:|---:|
+| `success` | 156 / 173 | 64 / 65 | 0 / 0 | 0 |
+| `knocked_other` | 40 / 31 | 107 / 100 | 5 / 8 | 10 |
+| `timed_out` | 34 / 23 | 46 / 52 | 240 / 242 | 246 |
+| `missed_grasp` | 6 / 11 | 25 / 25 | 1 / 0 | 0 |
+| `knocked` | 13 / 11 | 12 / 12 | 9 / 5 | 0 |
+| `dropped` | 7 / 7 | 1 / 1 | 1 / 1 | 0 |
+| `wrong_bin` | 0 / 0 | 1 / 1 | 0 / 0 | 0 |
+
+- **Each model works only through its own controller.** Run 5 through our controller solves
+  none of 256 layouts at either checkpoint and runs out of time in 240 and 242 episodes, as
+  run 2 does through NVIDIA's (246). A controller swap under one VLA measures the mismatch in
+  both directions.
+- **The pair on our controller solves about 2.5 times as many layouts.** With each model on the
+  controller it was trained through, 124 layouts are solved only by run 2 on ours and 16 only
+  by run 5 on NVIDIA's (checkpoint 20,000 of each; p = 7e-22, sign test); at 18,000, 116
+  against 24 (p = 1e-15). Run 5's two checkpoints have the same rate but share few layouts
+  (29 solved by both, 35 and 36 by one only).
+- **This is not the expert's order.** The scripted expert does a little better through
+  NVIDIA's controller (96.4% against 92.8% on the same 1,088 layouts), and its commands replay
+  far more reliably there (97.4% against 69.5%). The training loss ends about where run 2's
+  does (0.005).
+- **Run 5 mostly fails by pushing another object, early.** 107 and 100 episodes end that way
+  (run 2 on ours: 40 and 31), 74 of 107 and 74 of 100 before 25 s (median 20.7 and 20.1 s;
+  run 2: 22.5 and 26.3 s). It also misses more grasps (25 and 25, against 6 and 11). In
+  NVIDIA's demonstrations the expert takes 12.5 s from raising its arm to lifting the object
+  (median; ours: 7.2 s), and the pushes fall in that stretch. Whether that longer approach is
+  what GR00T imitates badly is not tested: these are labels and times, and no episode was
+  watched.
+- One training run and one seed per cell, so the gap is between two whole pipelines
+  (controller, the expert's behaviour through it, the model) and does not say which part
+  costs the 43 points. Run 2's checkpoint 20,000 stays stage 4's GR00T model; run 5 was not
+  run on the test layouts.
+
+Files: [closed_loop/run5-ck18000-val-nvidia.json](closed_loop/run5-ck18000-val-nvidia.json),
+[closed_loop/run5-ck18000-val-ours.json](closed_loop/run5-ck18000-val-ours.json),
+[closed_loop/run5-ck20000-val-nvidia.json](closed_loop/run5-ck20000-val-nvidia.json),
+[closed_loop/run5-ck20000-val-ours.json](closed_loop/run5-ck20000-val-ours.json); the
+dataset's loader report:
+[../stage3/export/groot-train-v1-nvidia-50fps.json](../stage3/export/groot-train-v1-nvidia-50fps.json).
