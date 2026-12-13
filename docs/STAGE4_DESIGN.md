@@ -3,7 +3,7 @@
 Drafted 2026-11-04 from what stage 3 left ready. Nothing here is decided until it is
 accepted; each choice below becomes a D-NNN entry then.
 
-**Since the draft (2026-12-12):** what was run is in D-052 to D-062. The first fine-tune, under
+**Since the draft (2026-12-12):** what was run is in D-052 to D-063. The first fine-tune, under
 GR00T's built-in `UNITREE_G1` setup, failed in closed loop because its relative arm targets
 drift (D-054). Run 2 predicts absolute arm targets and solves 69.5% of the test layouts
 (D-056); it is stage 4's GR00T model so far. Training on 2,000 episodes gave no gain (D-058).
