@@ -95,6 +95,14 @@ parser.add_argument(
     "the robot and the dump keep the measured values",
 )
 parser.add_argument(
+    "--policy-seed",
+    type=int,
+    default=None,
+    help="with --policy groot behind scripts/groot_server.py: seed the server's action sampling "
+    "at the start of every batch of robots (this number times 100,000 plus the batch's first "
+    "layout seed) and record it; two passes over the same layouts take two numbers",
+)
+parser.add_argument(
     "--snap-velocity",
     action="store_true",
     help="diagnostic: snap the policy's velocity commands to what the scripted expert sends "
@@ -273,6 +281,11 @@ class GrootPolicy:
     def reset(self, seeds: list[int]) -> None:
         self._call("reset", {"options": None})
 
+    def seed(self, seed: int) -> None:
+        """Seed the server's sampling (scripts/groot_server.py's extra endpoint)."""
+        if self._call("seed", {"seed": seed}).get("seed") != seed:
+            raise RuntimeError("the policy server did not take the seed")
+
     def act(self, images, state, texts, frame: int, horizon: int) -> np.ndarray:
         m = E.modality()
         obs = {
@@ -307,6 +320,8 @@ def main() -> None:
         env_cfg.scene.hero_cam = hero_camera_cfg()
     policy = (ReplayPolicy(args.recordings, args.replay_rate) if args.policy == "replay"
               else GrootPolicy(args.host, args.port))  # fmt: skip
+    if args.policy_seed is not None and args.policy != "groot":
+        raise ValueError("--policy-seed goes with --policy groot")
     approach = None
     if args.approach_recordings is not None:
         if args.policy != "groot" or FPS != 50:
@@ -376,6 +391,8 @@ def main() -> None:
             if nv is not None:
                 nv.reset()
             policy.reset(seeds_p)
+            if args.policy_seed is not None:
+                policy.seed(args.policy_seed * 100_000 + seeds[0])
             if approach is not None:
                 approach.reset(seeds_p)
                 handover = np.array([raise_step(args.approach_recordings, s) for s in seeds_p])
@@ -544,6 +561,7 @@ def main() -> None:
             "approach_recordings": None if approach is None else str(args.approach_recordings),
             "num_envs": n,
             "snap_velocity": args.snap_velocity,
+            "policy_seed": args.policy_seed,
             "max_s": args.max_s, "judge": judge_params.__dict__,
             "render_seed": args.render_seed, "episodes": len(results), "success": ok,
             "success_ci95": [lo, hi], "labels": labels, "results": results,

@@ -47,6 +47,9 @@ def main() -> None:
                         help="GR00T's example jitter: brightness 0.3, contrast 0.4, saturation "
                         "0.5, hue 0.08")  # fmt: skip
     parser.add_argument("--wandb", action="store_true")
+    parser.add_argument(
+        "--seed", type=int, default=None, help="training seed (GR00T's data.seed; default 42)"
+    )
     args = parser.parse_args()
 
     os.environ.setdefault("LOGURU_LEVEL", "INFO")
@@ -73,6 +76,8 @@ def main() -> None:
     data = {"dataset_paths": [str(args.dataset)], "mix_ratio": 1.0, "embodiment_tag": tag}
     config = get_default_config().load_dict({"data": {"download_cache": False, "datasets": [data]}})
     config.load_config_path = None
+    if args.seed is not None:
+        config.data.seed = args.seed
     m = config.model  # as GR00T's launcher sets them
     m.tune_llm, m.tune_visual = False, False
     m.tune_projector = not args.no_tune_projector

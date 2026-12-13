@@ -64,6 +64,8 @@ def target_in_body(target, pelvis, yaw, hand: str) -> tuple[float, float]:
 
 def expert_stance(folder: Path, seed: int) -> dict | None:
     """The expert's hand, arm-up time and the target in its body frame, from its recording."""
+    if not (folder / f"{seed}.npz").exists():
+        return None
     d = np.load(folder / f"{seed}.npz")
     meta = json.loads(str(d["meta"]))
     names = list(meta["joint_names"])
