@@ -76,6 +76,7 @@ items at the [end](#open-items)):
 | [D-064](#d-064-snapping-gr00ts-weak-velocity-commands-does-not-tighten-its-walk-up-2026-12-12) | Snapping GR00T's weak velocity commands does not tighten its walk-up | 2026-12-12 |
 | [D-065](#d-065-stage-4-closes-with-gr00t-n16-π05-moves-to-the-end-2026-12-12) | Stage 4 closes with GR00T N1.6; π0.5 moves to the end | 2026-12-12 |
 | [D-066](#d-066-stage-5s-design-is-accepted-2026-12-12) | Stage 5's design is accepted | 2026-12-12 |
+| [D-067](#d-067-evaluations-get-a-sampling-seed-two-passes-and-every-steps-state-the-same-seed-does-not-make-a-run-repeat-2026-12-12) | Evaluations get a sampling seed, two passes and every step's state; the same seed does not make a run repeat | 2026-12-12 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2134,6 +2135,52 @@ items at the [end](#open-items)):
   training runs and roughly 24 h for the evaluations. D-032's grid loses its "ideal body under
   the VLA" cell and, unless the pilot of choice 4 works, the "ablated controller under the VLA"
   cells. One more VLA per controller (about 8 h each) would restore them and is not planned.
+
+## D-067: Evaluations get a sampling seed, two passes and every step's state; the same seed does not make a run repeat (2026-12-12)
+
+- **What:** part A of [STAGE5_DESIGN.md](STAGE5_DESIGN.md).
+  - **A sampling seed.** [scripts/groot_server.py](../scripts/groot_server.py) starts GR00T's
+    own policy server unchanged with one more endpoint, `seed`; `vla_eval.py --policy-seed`
+    calls it at the start of every batch of robots and writes the number into the result
+    file. Asked the same observations after the same seed, the server gives the same answers
+    (largest difference 0); after another seed, different ones.
+  - **The cluster evaluation**
+    ([msi/jobs/groot_closed_loop.sbatch](../msi/jobs/groot_closed_loop.sbatch)) runs one pass
+    per sampling seed, keeps every control step's joint, pelvis, palm and object positions
+    (no pictures) and writes each pass's stance table. A pass whose result exists is skipped.
+  - **A training seed**: `groot_finetune.py --seed` sets GR00T's `data.seed`. Runs 1 to 5 all
+    used its default, 42.
+  - **The same seed does not make a closed-loop run repeat.** Two runs of the same eight
+    validation layouts with sampling seed 1 (the workstation, eight robots at a time, code
+    68ccfca; [scripts/vla_repeat.py](../scripts/vla_repeat.py)):
+
+    | | Run 5 through NVIDIA's controller | Run 2 through ours |
+    |---|---:|---:|
+    | The policy's first answers differ by | 0 | 0 |
+    | Largest joint difference after the first control step | 3e-8 rad | 3e-8 rad |
+    | After 10 steps | 4e-4 rad | 1e-3 rad |
+    | After 50 steps (1 s) | 0.008 rad | 0.04 rad |
+    | Pelvis more than 1 cm from its place in the other run after (median) | 3.8 s | 3.2 s |
+    | Episodes with the same label | 4 of 8 | 8 of 8 |
+    | Episodes with the same label and end time | 0 of 8 | 0 of 8 |
+    | Solved | 3 and 1 | 7 and 7 |
+
+- **Why:** D-063 named the sampling noise as a reason closed-loop numbers move between runs.
+  It is one reason, not the only one. The runs start from identical states and get identical
+  first answers, and still differ in the eighth decimal after one control step: the
+  simulation, on the GPU, does not compute the same step twice to the last bit. The closed
+  loop grows that to a thousandth of a radian in ten steps, so the policy's second call
+  already sees another state. A seed therefore names a run's sampling noise; it cannot make
+  the run repeat.
+- **Cost:**
+  - No closed-loop number in this project can be reproduced exactly, with or without a seed.
+    Totals over many layouts and passes are what can be compared; one layout's outcome is a
+    draw. D-066's two passes per layout stay, with seeds 1 and 2.
+  - Eight layouts and one pair of runs per controller: enough to show that runs do not
+    repeat (0 of 16 episodes end at the same time), not to say how often their labels agree.
+  - Whether the simulation can be made exactly repeatable was not looked into.
+  - About 20 minutes of the workstation's GPU. Files:
+    [results/stage5/repeat/](../results/stage5/repeat/).
 
 ## Open items
 

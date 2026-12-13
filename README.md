@@ -136,7 +136,7 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
   (the VLA runs of stage 4 are one seed each), development
   seeds for choices and frozen test seeds reported in full for every candidate recipe (one
   problem first seen there led to D-024), 95% Wilson intervals, and result files stamped with
-  their commit, code hash, package versions and GPU. 66 decisions are logged with what each one
+  their commit, code hash, package versions and GPU. 67 decisions are logged with what each one
   cost.
 - **Debugged in the open.** Four problems were found and fixed on the way (slow walking, falls at
   full arm ranges, too short a history, lost turning), each traced to its cause with an
@@ -557,9 +557,11 @@ docstring; times on the RTX 4070):
   trained on NVIDIA's demonstrations solves none through ours (D-059 to D-061). The two
   matched pairs (173 and 65 of 256) are one training run each, so their gap may belong to
   those two fine-tunes; the walk-up diagnosis (D-062) is 32 layouts on the workstation.
-- **Closed-loop numbers are not exactly repeatable.** GR00T draws its actions from noise that
-  is not seeded, each layout is run once, and one layout's outcome changes between runs (only
-  6 of 32 layouts were solved in both of two runs of the same model, D-062).
+- **Closed-loop numbers are not exactly repeatable.** In stage 4 GR00T's sampling noise was
+  not seeded and each layout was run once; one layout's outcome changes between runs (only 6
+  of 32 layouts were solved in both of two runs of the same model, D-062). A seed does not
+  cure it: the simulation itself differs from run to run in the last bits, and the closed
+  loop grows that (D-067). Totals over many layouts are what can be compared.
 
 ## Roadmap
 
@@ -570,7 +572,7 @@ docstring; times on the RTX 4070):
 | 2 | Human motion imitation from retargeted motion capture | planned |
 | 3 | Pick-and-place task, scripted expert, rendered demonstrations ([results](results/stage3/README.md)) | done |
 | 4 | VLA fine-tuning (GR00T N1.6) and closed-loop evaluation ([results](results/stage4/README.md)) | done |
-| 5 | Failure attribution study and controller comparison against NVIDIA's controller | next |
+| 5 | Failure attribution study and controller comparison against NVIDIA's controller ([results so far](results/stage5/README.md)) | in progress |
 | later | π0.5 as a second VLA, moved from stage 4 (D-065) | optional |
 
 The full plan: [docs/PROJECT_PLAN.md](docs/PROJECT_PLAN.md).

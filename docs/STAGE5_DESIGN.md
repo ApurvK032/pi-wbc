@@ -46,7 +46,9 @@ Stage 4 changed the plan in four ways:
 
 ## 3. Part A: repeatable evaluations (first)
 
-Nothing else in stage 5 is run before these are in place.
+Nothing else in stage 5 is run before these are in place. (Done in D-067, which also found
+that a seeded run still does not repeat: the simulation differs from run to run. The two
+passes below are what deal with that.)
 
 - **A seed for GR00T's sampling**, set when the policy server starts and written into the
   result file.
