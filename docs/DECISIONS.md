@@ -70,6 +70,7 @@ items at the [end](#open-items)):
 | [D-058](#d-058-run-3-twice-the-demonstrations-and-no-gain-shown-2026-12-11) | Run 3: twice the demonstrations, and no gain shown | 2026-12-11 |
 | [D-059](#d-059-through-nvidias-controller-gr00t-never-reaches-its-joint-readings-not-its-picture-2026-12-11) | Through NVIDIA's controller GR00T never reaches: its joint readings, not its picture | 2026-12-11 |
 | [D-060](#d-060-run-4-without-leg-and-waist-readings-gr00t-sometimes-works-through-nvidias-controller-and-worse-through-ours-2026-12-12) | Run 4: without leg and waist readings GR00T sometimes works through NVIDIA's controller, and worse through ours | 2026-12-12 |
+| [D-061](#d-061-run-5-gr00t-trained-on-nvidias-controllers-demonstrations-solves-25-through-it-and-none-through-ours-2026-12-12) | Run 5: GR00T trained on NVIDIA's controller's demonstrations solves 25% through it and none through ours | 2026-12-12 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -1784,8 +1785,9 @@ items at the [end](#open-items)):
   - **Through our controller run 4 is worse than run 2.** At checkpoint 20,000 it solves 34
     layouts that run 2 does not and loses 89 that run 2 solves (p = 7e-7); at 18,000, 45
     against 80 (p = 0.002). Its two checkpoints agree (56 against 53, p = 0.85). 80 and 82
-    episodes run out of time, against 34 and 23, and objects are pushed earlier in the episode
-    (median 18-19 s, against 29-31 s). Its successes are as quick as run 2's (median 27 and
+    episodes run out of time, against 34 and 23, and other objects are pushed earlier in the
+    episode (median 17 s, against 22-26 s; corrected in D-061, the first version gave 18-19 s
+    against 29-31 s). Its successes are as quick as run 2's (median 27 and
     24 s).
   - **Run 2's checkpoint 20,000 stays stage 4's GR00T model.** Run 4 is a diagnostic and is not
     run on the test layouts.
@@ -1802,13 +1804,89 @@ items at the [end](#open-items)):
     not compare the controllers: it measures the mismatch (0 of 256). D-032's grid has to
     handle that. The option that removes the confound is a second GR00T trained on NVIDIA's
     matched set (D-046: 1,000 episodes, exported at 25 fps only so far), with each model tested
-    through both controllers. It is not decided here.
+    through both controllers. It is not decided here (done since: D-061).
   - One training run per setup. How run 4 fails is read from the judge's labels and times; the
     cluster runs kept no recordings, so no failure was watched.
   - Run 4's weights are on the cluster's scratch storage only (D-058).
   - Compute: 6 h of an L40S and about 5.5 h of A40s for the five evaluations.
   Files: [results/stage4/closed_loop/](../results/stage4/closed_loop/) (`run4-*`,
   `run2-ck20000-val-nvidia.json`).
+
+## D-061: Run 5: GR00T trained on NVIDIA's controller's demonstrations solves 25% through it and none through ours (2026-12-12)
+
+- **What:**
+  - **The dataset.** NVIDIA's matched set (D-046: the expert through NVIDIA's controller, the
+    1,000 chosen episodes, seeds 10,000-11,036) is rendered and exported at 50 frames per
+    second, as D-048 did for ours: 1,857,611 rows and frames (ours: 1,579,583), rendered in
+    50 min on the workstation (code b655b29), 4.4 GiB of video. Its layout is training set
+    v1's at 50 fps (the same features and modality file). GR00T's loader reads all 1,000
+    episodes
+    ([groot-train-v1-nvidia-50fps.json](../results/stage3/export/groot-train-v1-nvidia-50fps.json)),
+    and the check from disk matches every row and every video. No LeRobot v3.0 copy was made.
+  - **Run 5** is run 2 (D-056) on this dataset with nothing else changed: absolute arm
+    targets, all 43 joint readings, batch 64, 20,000 steps. Cluster job 9744976, an L40S,
+    6 h 0 min (0.93 steps per second), peak GPU memory 39.14 GiB, code b038186. Its log names
+    NVIDIA's 50 fps set as its dataset and lists run 2's state and action groups; its final
+    loss is about 0.005, as run 2's.
+  - **Validation layouts 40000-40255** (256 episodes each; L40S, code b038186, the same judge
+    and settings as run 4's evaluations in D-060):
+
+    | GR00T trained on demonstrations through | Tested through our controller | Tested through NVIDIA's controller |
+    |---|---:|---:|
+    | ours: run 2, checkpoint 18,000 | 156 (60.9%, 54.8-66.7%) | not run |
+    | ours: run 2, checkpoint 20,000 | 173 (67.6%, 61.6-73.0%) | 0 (0.0%, 0.0-1.5%) |
+    | NVIDIA's: run 5, checkpoint 18,000 | 0 (0.0%, 0.0-1.5%) | 64 (25.0%, 20.1-30.6%) |
+    | NVIDIA's: run 5, checkpoint 20,000 | 0 (0.0%, 0.0-1.5%) | 65 (25.4%, 20.4-31.1%) |
+
+  - **Each model works only through the controller that recorded its demonstrations.** Run 5
+    through our controller solves none of the 256 layouts at either checkpoint, and 240 and
+    242 of its episodes run out of time: the mirror of run 2 through NVIDIA's (246, D-059).
+  - **Paired with its own controller, run 5 solves far fewer layouts than run 2.** On the same
+    layouts at checkpoint 20,000, 124 are solved only by run 2 through ours and 16 only by
+    run 5 through NVIDIA's (p = 7e-22, sign test); at 18,000, 116 against 24 (p = 1e-15).
+    Run 5's two checkpoints have the same rate but share few layouts: 29 are solved by both,
+    35 and 36 by one only.
+  - **How run 5 fails through NVIDIA's controller** (checkpoints 18,000 / 20,000, with run 2
+    through ours in brackets): another object pushed 107 / 100 (40 / 31), out of time
+    46 / 52 (34 / 23), the grasp missed 25 / 25 (6 / 11), the target pushed away
+    12 / 12 (13 / 11), dropped 1 / 1 (7 / 7), the wrong bin 1 / 1 (0 / 0). No fall. The pushes
+    come early: 74 of 107 and 74 of 100 before 25 s (median 20.7 and 20.1 s; run 2 through
+    ours: 22.5 and 26.3 s).
+- **Why:** D-060 left the fair comparison open: a GR00T for each controller, each tested
+  through both. Run 5 fills that grid, and the grid says two things.
+  - **A swap under one VLA cannot rank controllers.** Both swapped cells are zero, so the
+    fitting of a VLA to its controller (D-059) holds in both directions. Stage 5's grid
+    (D-032) has to pair each controller with a VLA trained through it.
+  - **The pairs differ, and not in the expert's order.** The scripted expert does a little
+    better through NVIDIA's controller (96.4% against 92.8% on the same 1,088 layouts, D-046),
+    and its recorded commands replay far more reliably there (97.4% against 69.5% of the
+    chosen episodes). GR00T, with the same recipe and about the same final loss, solves 25%
+    there against 68% through ours. What a controller is worth under an expert that reads the
+    true state does not carry over to a policy that learns from that expert's demonstrations
+    and a camera.
+  - **A lead, not a finding.** In NVIDIA's demonstrations the expert takes 12.5 s from raising
+    its arm to lifting the object (median over the 1,000 episodes; ours: 7.2 s), which is
+    most of the 6 s by which those episodes are longer. Run 5's pushes fall in that
+    stretch (the demonstrations lower the hand at 15 s and lift at 23 s, medians). The longer
+    approach the expert makes under NVIDIA's controller may be what GR00T imitates badly.
+    Nothing here tests that.
+- **Cost:**
+  - One training run and one seed per cell. The gap between the pairs (68% against 25%) is
+    between two whole pipelines: the controller, the expert's behaviour through it and the
+    model fitted to both. It does not say which part costs the 43 points. The same 20,000
+    steps also cover NVIDIA's longer set 0.69 times and ours 0.81 times.
+  - How run 5 fails is read from the judge's labels and times; the cluster runs kept no
+    recordings, so no failure was watched.
+  - Run 2's checkpoint 20,000 stays stage 4's GR00T model. Run 5 is not run on the test
+    layouts. Its weights are on the cluster's scratch storage only (D-058).
+  - **A correction to D-060.** It gave the median time of the pushes of run 4 through our
+    controller as 18-19 s, against 29-31 s for run 2. Those medians also counted the episodes
+    labelled `knocked`, which the judge ends at the 60 s limit, not at the push. Over
+    `knocked_other` alone they are 16.7 and 16.6 s, against 22.5 and 26.3 s. Run 4 still
+    pushes objects earlier; D-060 and the results page are corrected.
+  - Compute: 50 min of the workstation's GPU for the render, 6 h of an L40S for the training
+    and about 2.2 h for the four evaluations.
+  Files: [results/stage4/closed_loop/](../results/stage4/closed_loop/) (`run5-*`).
 
 ## Open items
 
