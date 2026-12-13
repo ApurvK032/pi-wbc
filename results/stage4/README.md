@@ -23,7 +23,7 @@ simulator state, at every control step:
 (a held can is 7-10 cm from the palm frame). It is needed because the expert carries the object
 low over the bin: it passes the "resting in the bin" test up to 3.3 s before the hand opens.
 The 4.5 s cover the expert's withdrawal: from letting go to the end of its retract it takes
-3.5-4.3 s (median 4.24 s over training set v1's 1,010 successes), so objects pushed while the
+2.8-4.3 s (median 4.24 s over training set v1's 1,010 successes), so objects pushed while the
 arm withdraws count against any policy, as they do against the expert.
 
 **Against the expert's own labels**, judging the recordings again
@@ -69,7 +69,8 @@ Paired on the same episodes: 50 Hz beats 25 Hz held (73 episodes against 26, p =
 averaging beats holding (59 against 28, p = 0.0012); 50 Hz against averaging is 48 against 32
 (p = 0.09), no difference shown. So holding a 25 Hz command stream costs about 20 points, as
 D-048 found, and averaging recovers most of that. The evaluation loop and the replay check,
-judged alike, agree within noise (33 episodes against 35, p = 0.90): the loop adds no loss. Two
+judged alike, agree within noise (33 episodes against 35, p = 0.90): no loss from the loop is
+shown (one of a few points is not excluded). Two
 runs of the same commands still end differently on many single episodes (68 of 241 between the
 loop and the check; Newton on the GPU does not repeat runs), so only paired totals are
 compared. The stage 3 column comes from separate runs, not only another rule. NVIDIA's recorded commands
@@ -196,7 +197,8 @@ Layout by layout:
 - **GR00T does not fail where the expert fails.** It solves 69.5% of the layouts the expert
   solves and 69.6% of those it does not (p = 1.0, Fisher's exact test). On the 20 layouts where
   the expert pushed another object, GR00T succeeds 13 times and pushes one 3 times. The
-  expert's pushes look like chance in a run more than a property of a layout.
+  expert's own failures do belong to layouts: of the 20 it failed in stage 3's run it fails
+  11 again in this one, where chance gives about 1 (p = 3e-10; corrected in D-063).
 - GR00T's 110 failures on layouts the expert solves: 45 `knocked_other`, 31 `timed_out`, 17
   `knocked`, 12 `missed_grasp`, 4 `dropped`, 1 `wrong_bin`.
 
@@ -296,13 +298,15 @@ How the episodes ended:
 | `knocked` | 11 | 4 / 6 | 0 | 3 / 8 |
 | `dropped` | 7 | 4 / 5 | 0 | 2 / 4 |
 
-- **The diagnosis holds.** Without the leg and waist readings the same recipe solves 13 and 37
-  layouts through NVIDIA's controller where run 2 solves none (p = 2e-4 and 1.5e-11, sign
-  test), and its arms move: far fewer episodes run out of time and many more push an object.
+- **The diagnosis is supported.** Without the leg and waist readings the same recipe solves
+  13 and 37 layouts through NVIDIA's controller where run 2 solves none (p = 2e-4 and
+  1.5e-11, sign test), and fewer episodes run out of time (181 and 137, against 246) while
+  many more push an object.
   The two checkpoints differ (32 layouts against 8, p = 2e-4).
 - **Hiding the readings is not a fix.** Through our own controller run 4 loses 89 layouts that
-  run 2 solves and gains 34 (checkpoint 20,000 of each; p = 7e-7). Three to four times as many
-  episodes run out of time, and other objects are pushed earlier (median 17 s into the
+  run 2 solves and gains 34 (checkpoint 20,000 of each; p = 7e-7). Two to four times as many
+  episodes run out of time (80 and 82, against 34 and 23), and other objects are pushed
+  earlier (median 17 s into the
   episode, against 22-26 s). The model seems to have used its lower body's posture to tell
   when to reach; this is read from labels and times, since the cluster runs kept no recordings.
 - **The mismatch is larger than the readings.** The same run 4 model solves 46-47% through our
@@ -366,11 +370,11 @@ How the episodes ended:
   run 2: 22.5 and 26.3 s). It also misses more grasps (25 and 25, against 6 and 11). In
   NVIDIA's demonstrations the expert takes 12.5 s from raising its arm to lifting the object
   (median; ours: 7.2 s), and the pushes fall in that stretch. Whether that longer approach is
-  what GR00T imitates badly is not tested: these are labels and times, and no episode was
-  watched.
+  what GR00T imitates badly was not tested here (tested since, in the next section: run 5
+  goes wrong earlier, in its walk to the table).
 - One training run and one seed per cell, so the gap is between two whole pipelines
   (controller, the expert's behaviour through it, the model) and does not say which part
-  costs the 43 points. Run 2's checkpoint 20,000 stays stage 4's GR00T model; run 5 was not
+  costs the 42 points. Run 2's checkpoint 20,000 stays stage 4's GR00T model; run 5 was not
   run on the test layouts.
 
 Files: [closed_loop/run5-ck18000-val-nvidia.json](closed_loop/run5-ck18000-val-nvidia.json),
@@ -402,28 +406,33 @@ picture GR00T was given.*
 | Its recorded commands replayed through the evaluation loop (50 fps, 15 steps per call) | 32 of 32 |
 | Run 5 alone, eight robots at a time | 10 of 32 (the cluster's run on these layouts: 11) |
 | Run 5 alone, one robot at a time | 15 of 32 (against the run above: 9 layouts to 4, p = 0.27) |
-| The policy server asked about the same observations alone and in a batch of eight | 0.46% of 12,600 values differ by more than three standard errors (0.3% by chance) |
+| The policy server asked about the same observations alone and in a batch of eight, over the first 9 s of eight episodes | 0.72% of the 84,392 values that vary differ by more than three standard errors; a second set of alone answers in the batch's place gives 0.64% (Student's t: 0.96%) |
 
-The loop and the batch size are not the cause, and one layout's outcome changes a lot from run
-to run: only 6 layouts are solved in both of run 5's runs.
+The loop is not the cause, and no batch effect is shown (the cluster's 32 robots at a time
+were not tested). One layout's outcome changes a lot from run to run: only 6 layouts are
+solved in both of run 5's runs.
 
 **Where the robot stands when its arm comes up** ([script](../../scripts/vla_stance.py)). The
-expert has the target 0.46 m ahead of its pelvis and 0.15 m toward its working hand (0.45 and
-0.16 m through ours). Sideways distance from that spot, for the hand the policy used:
+expert has the target 0.44-0.47 m ahead of its pelvis and, toward its working hand, 0.135 m
+for its right hand and 0.183 m for its left (0.149 and 0.197 m through ours). Sideways distance
+from the spot of the hand the policy used:
 
 | Sideways from the spot | Run 5 through NVIDIA's controller (two runs, 61 episodes) | Run 2 through ours (32 episodes) |
 |---|---:|---:|
-| up to 6 cm | 17 of 19 solved | 17 of 23 solved |
-| 6 to 10 cm | 7 of 13 | 2 of 4 |
-| 10 to 20 cm | 1 of 20 | 3 of 5 |
-| more than 20 cm | 0 of 9 | none |
-| Median | 12.6 and 8.1 cm | 2.9 cm |
+| up to 6 cm | 18 of 20 solved | 19 of 26 solved |
+| 6 to 10 cm | 7 of 10 | 2 of 5 |
+| 10 to 20 cm | 0 of 20 | 1 of 1 |
+| more than 20 cm | 0 of 11 | none |
+| Median | 12.1 and 7.7 cm | 3.0 cm |
 
 Both stand at the right distance from the table (about 2 cm off). Run 5 is within 6 cm
-sideways in 19 of 61 episodes, run 2 in 23 of 32. Run 5 never raised an arm in 3 more episodes.
+sideways in 20 of 61 episodes, run 2 in 26 of 32. Run 5 never raised an arm in 3 more
+episodes. The 61 episodes are two runs of the same 32 layouts, not 61 independent ones; each
+run alone shows the same split (7 of 8 against 3 of 23, and 11 of 12 against 4 of 18).
 
 **The direct test: the expert walks up, the policy does the rest** (`--approach-recordings`:
-the expert's recorded commands until its arm starts to rise, then the policy):
+the expert's recorded commands until its arm starts to rise, then the policy from its next
+call, up to 0.28 s later):
 
 | | Alone | The expert's walk-up, then the policy | 95% CI |
 |---|---:|---:|---|
@@ -433,23 +442,36 @@ the expert's recorded commands until its arm starts to rise, then the policy):
 - **Run 5's failures are in the walk-up.** With the expert's walk-up it solves 20 layouts it
   did not and loses none (p = 2e-6; against its second run, 16 to 1, p = 3e-4). Reach, grasp,
   carry, the walk to the bin and the placement all work.
-- **From the expert's stance the two pairs are level** (30 and 28 of 32; 4 layouts to 2,
-  p = 0.69), so the gap between them on the 256 validation layouts (25% against 68%) sits in
-  the first walk to the table. For run 2 the walk-up's gain is not a shown difference (10
-  layouts to 4, p = 0.18).
-- **Not the hand.** Alone, run 5 uses the expert's hand on 22 and 23 of the 32 layouts and
-  run 2 on 12, and run 2 still solves 12 of its 20 other-hand layouts; from the expert's
-  stance both use the expert's hand on all 32. The hand follows from where the robot stands.
-- **Not the controller's footwork.** In the demonstrations the expert is within about 1 cm of
-  its final stance a second after it first stops, through either controller. Run 5's sideways
-  error is already there when its last firm walking command ends, and it then waits about 5 s
-  without correcting it (one-off scripts, not in the repository).
-- **Not known:** why run 5's walk-up is less exact than run 2's. And this is 32 layouts, one
-  checkpoint per run, on the workstation; the "spot" is the expert's mean stance, a rough
-  ruler (in the hand-over runs 8 and 4 of 32 stances measure more than 6 cm from it).
+- **From the expert's stance no difference between the two pairs is shown** (30 and 28 of
+  32; 4 layouts to 2, p = 0.69; anywhere from 9 points for ours to 21 for NVIDIA's). On these
+  32 layouts the gap between the pairs is in the first walk to the table; the 256-layout
+  numbers (25% against 68%) were not taken apart. For run 2 the walk-up's gain is not a shown
+  difference (10 layouts to 4, p = 0.18).
+- **The hand is not separated from the stance.** The hand-over fixes both: from the expert's
+  stance both policies use the expert's hand on all 32 layouts. Alone, run 5 uses another
+  hand in 17 of 61 episodes and then stands more than 6 cm from that hand's spot in 15 of
+  them. Run 2 uses another hand on 20 of 32 layouts and stands within 6 cm on 15, where it
+  solves 9 (with the expert's hand: 10 of 11), so the hand may cost run 2 something.
+- **Not the controller's footwork.** In the demonstrations the expert is within about 1 cm
+  sideways of its final stance when its walking command first goes to zero, through either
+  controller. Run 5's sideways error is already there when its last firm walking command
+  ends, and it then waits about 5 s without correcting it (one-off scripts, not in the
+  repository).
+- **Not known:** why run 5's walk-up is less exact than run 2's; with one training run per
+  setup it may belong to this fine-tune and not to NVIDIA's controller. And this is 32
+  layouts, one checkpoint per run, on the workstation; the "spot" is the expert's mean stance
+  for a hand, a rough ruler (in the hand-over runs 2 and 2 of 32 stances measure more than
+  6 cm from it).
+
+The stance table, the batch check and the lines on the hand and on "no difference shown" were
+corrected after an audit (D-063): the first version measured both hands from one spot (17 of
+19, 7 of 13, 1 of 20 and 0 of 9 for run 5), gave the batch check as 0.46% of 12,600 values
+against 0.3% by chance on three policy calls, and called the hand "not a cause".
 
 Files: [walk_up/](walk_up/): the runs (`run5-nvidia.json`, `run5-nvidia-single.json`,
 `run5-nvidia-handover.json`, `run2-ours.json`, `run2-ours-handover.json`), each one's stances
 (`stance-*.json`), the expert and its replay (`expert-nvidia.json`, `replay-nvidia.json`; the
 recordings' hashes are in `expert-nvidia-recordings-sha256.txt`), the batch check
-(`batch-check.json`) and the six recorded layouts (`run5-nvidia-clips.json`).
+(`batch-check.json`; its observations come from one more eight-robot run that kept its first
+30 calls' pictures, `run5-nvidia-pictures.json`) and the six recorded layouts
+(`run5-nvidia-clips.json`).
