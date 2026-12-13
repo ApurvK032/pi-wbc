@@ -1,8 +1,7 @@
-# Stage 5 design (draft for review): the failure study and the release
+# Stage 5 design: the failure study and the release
 
-Drafted 2026-12-12 from what stage 4 left (D-065). Nothing here is decided until it is
-accepted; each choice below becomes a D-NNN entry then. Section 9 lists the choices that are
-the owner's.
+Drafted 2026-12-12 from what stage 4 left (D-065) and accepted the same day with section 9's
+choices as listed there (D-066). What is run and found is recorded in the decision log.
 
 ## 1. Goal and finish line
 
@@ -162,18 +161,18 @@ kicks). The pick-and-place task is not ported: a limit to state, not work for st
 About a week and a half, most of it queue time. Parts B and D1 can wait in the queue while
 part C is worked on.
 
-## 9. Choices for the owner
+## 9. The choices, as accepted (D-066)
 
 1. The test layouts stay single-use, and stage 5's tables are on validation (levels chosen on
    development layouts).
 2. A second training run of run 2 and run 5 (12 h of an L40S and evaluations).
-3. Every layout evaluated twice (evaluation time doubles).
+3. Every layout is evaluated twice (evaluation time doubles).
 4. Ablated controllers under a VLA: the 32-layout pilot only, no VLA per controller.
-5. The ideal body: built for the expert's rows (a day), or dropped.
+5. The ideal body is built last, for the expert's rows, and dropped if time is short.
 6. The four harder conditions at two levels each, as in the plan.
 7. No MuJoCo port of the task.
-8. What is released and under which licence.
-9. The expert's controller grid on the cluster (about 7 h) or as long runs on the workstation.
+8. What is released and under which licence is decided at the end, before any upload.
+9. The expert's controller grid runs on the cluster (about 7 h).
 
 ## 10. Risks
 

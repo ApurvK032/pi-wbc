@@ -75,6 +75,7 @@ items at the [end](#open-items)):
 | [D-063](#d-063-stage-4-audited-corrections-to-d-057-to-d-062-2026-12-12) | Stage 4 audited: corrections to D-057 to D-062 | 2026-12-12 |
 | [D-064](#d-064-snapping-gr00ts-weak-velocity-commands-does-not-tighten-its-walk-up-2026-12-12) | Snapping GR00T's weak velocity commands does not tighten its walk-up | 2026-12-12 |
 | [D-065](#d-065-stage-4-closes-with-gr00t-n16-π05-moves-to-the-end-2026-12-12) | Stage 4 closes with GR00T N1.6; π0.5 moves to the end | 2026-12-12 |
+| [D-066](#d-066-stage-5s-design-is-accepted-2026-12-12) | Stage 5's design is accepted | 2026-12-12 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2105,6 +2106,34 @@ items at the [end](#open-items)):
   - the open points: one training run per setup, sampling that is not seeded, each layout run
     once, and no cause yet for run 5's inexact walk-up (D-062 to D-064). The weights of runs 3
     and 4 are on the cluster's scratch storage only (D-058).
+
+## D-066: Stage 5's design is accepted (2026-12-12)
+
+- **What:** [STAGE5_DESIGN.md](STAGE5_DESIGN.md) is the plan for stage 5, with its nine
+  choices settled:
+  1. the test layouts stay single-use (D-056's 267 of 384 is the test number); stage 5's
+     tables are on the 256 validation layouts, and the levels of the harder conditions are
+     chosen on development layouts first;
+  2. run 2 and run 5 are each trained a second time with another training seed;
+  3. every layout is evaluated twice, with two sampling seeds;
+  4. our ablated controllers go under a VLA only as a 32-layout pilot; no VLA is trained per
+     ablated controller;
+  5. the ideal body (D-032) is built last, for the expert's rows only, and dropped if time is
+     short;
+  6. the plan's four harder conditions (heavier objects, a slippery floor, pushes, sensor
+     delay) are run at two levels each;
+  7. the task is not ported to MuJoCo;
+  8. what is released, and under which licence, is decided at the end and before any upload;
+  9. the expert's controller grid runs on the cluster.
+- **Why:** stage 4 showed that a controller can be judged under a VLA only if the VLA was
+  trained through it (D-059 to D-061), and that the stage 4 numbers rest on single training
+  runs, sampling that is not seeded and one pass per layout (D-063). The design puts
+  repeatable evaluations and second training runs first, reads failure causes from recorded
+  state, and compares the ablated controllers where no mismatch can enter: under the expert.
+- **Cost:** about a week and a half, most of it queue time: 12 h of an L40S for the two
+  training runs and roughly 24 h for the evaluations. D-032's grid loses its "ideal body under
+  the VLA" cell and, unless the pilot of choice 4 works, the "ablated controller under the VLA"
+  cells. One more VLA per controller (about 8 h each) would restore them and is not planned.
 
 ## Open items
 

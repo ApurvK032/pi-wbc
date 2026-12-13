@@ -136,7 +136,7 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
   (the VLA runs of stage 4 are one seed each), development
   seeds for choices and frozen test seeds reported in full for every candidate recipe (one
   problem first seen there led to D-024), 95% Wilson intervals, and result files stamped with
-  their commit, code hash, package versions and GPU. 65 decisions are logged with what each one
+  their commit, code hash, package versions and GPU. 66 decisions are logged with what each one
   cost.
 - **Debugged in the open.** Four problems were found and fixed on the way (slow walking, falls at
   full arm ranges, too short a history, lost turning), each traced to its cause with an
@@ -530,7 +530,7 @@ docstring; times on the RTX 4070):
 | [`scripts/`](scripts/) | training and test runs, the ablation queue, figures and tables |
 | [`msi/`](msi/) | Apptainer container and Slurm jobs ([docs/MSI.md](docs/MSI.md)) |
 | [`results/`](results/) | every result in the write-ups, stamped with the commit, package versions and GPU |
-| [`docs/`](docs/) | [project plan](docs/PROJECT_PLAN.md), [stage 1 design](docs/STAGE1_DESIGN.md), [stage 3 design](docs/STAGE3_DESIGN.md), [stage 4 draft](docs/STAGE4_DESIGN.md), [decision log](docs/DECISIONS.md) |
+| [`docs/`](docs/) | [project plan](docs/PROJECT_PLAN.md), [stage 1 design](docs/STAGE1_DESIGN.md), [stage 3 design](docs/STAGE3_DESIGN.md), [stage 4 draft](docs/STAGE4_DESIGN.md), [stage 5 design](docs/STAGE5_DESIGN.md), [decision log](docs/DECISIONS.md) |
 
 ## Limitations
 
