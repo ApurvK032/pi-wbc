@@ -40,3 +40,17 @@ A closed-loop run with the same seed still does not repeat. The same eight valid
 
 Files: [repeat/](repeat/): the four runs (`run5-nvidia-seed1-a.json`, `-b.json`,
 `run2-ours-seed1-a.json`, `-b.json`) and the two comparisons (`*-repeat.json`).
+
+## The expert through NVIDIA's controller on the validation layouts
+
+The stance tables and the hand-over test need the expert's own episode on every layout a
+policy is tested on. Through our controller those are stage 3's validation recordings (241 of
+the 256 layouts solved, D-047). Through NVIDIA's controller they are recorded here: the
+scripted expert on validation layouts 40000-40255 solves 243 of 256 (94.9%, 95% CI
+91.5-97.0%) under the shared judge; the 13 others are 6 other objects pushed, 4 out of time,
+2 targets pushed away and 1 missed grasp. All 256 recordings reach the point where the arm
+starts to rise, so every layout can be handed over.
+
+Files: [expert/val-nvidia.json](expert/val-nvidia.json); the recordings' hashes:
+[dataset/val-v1-nvidia-sha256.txt](dataset/val-v1-nvidia-sha256.txt) (256 files, 215 MB, not
+in the repository).
