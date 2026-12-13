@@ -3,7 +3,7 @@
 Drafted 2026-11-04 from what stage 3 left ready. Nothing here is decided until it is
 accepted; each choice below becomes a D-NNN entry then.
 
-**Since the draft (2026-12-12):** what was run is in D-052 to D-063. The first fine-tune, under
+**Since the draft (2026-12-12):** what was run is in D-052 to D-065. The first fine-tune, under
 GR00T's built-in `UNITREE_G1` setup, failed in closed loop because its relative arm targets
 drift (D-054). Run 2 predicts absolute arm targets and solves 69.5% of the test layouts
 (D-056); it is stage 4's GR00T model so far. Training on 2,000 episodes gave no gain (D-058).
@@ -12,8 +12,9 @@ reads our controller's leg and waist posture as part of its cue to reach (D-059)
 retrained without those readings works there sometimes and worse through ours (D-060). A
 GR00T trained on demonstrations through NVIDIA's controller solves 25% of the validation
 layouts through NVIDIA's and none through ours (D-061); it fails in its walk up to the
-table, and from the expert's stance it solves 30 of 32 layouts (D-062). The sections below are
-the plan as drafted.
+table, and from the expert's stance it solves 30 of 32 layouts (D-062). Stage 4 closed with
+GR00T on 2026-12-12; π0.5 (section 7) moved to the end of the project (D-065). The sections
+below are the plan as drafted.
 
 ## 1. Goal and finish line
 
