@@ -69,7 +69,8 @@ parser.add_argument(
     type=Path,
     default=None,
     help="save every policy call's state and actions (and the first calls' "
-    "images) here, one .npz per batch, to compare with the dataset",
+    "images) here, one .npz per batch, to compare with the dataset; also every control step's "
+    "joint, pelvis, palm and object positions (the step_* arrays), to see how an episode fails",
 )
 parser.add_argument("--dump-images", type=int, default=3, help="policy calls with images saved")
 parser.add_argument(
@@ -443,7 +444,20 @@ def main() -> None:
                         hl.apply()
                         obs, _, _, _ = venv.step(controller(obs) if nv is None else nv.act())
                         t += CONTROL_DT
-                        judge.step(t, *scene_state())  # every control step
+                        scene = scene_state()
+                        judge.step(t, *scene)  # every control step
+                        if args.dump is not None:
+                            dump["step_joints"].append(
+                                tt(robot.data.joint_pos)[:m, joint_ids].cpu().numpy()
+                            )
+                            dump["step_pelvis"].append(
+                                (tt(robot.data.root_pos_w)[:m] - origins[:m]).cpu().numpy()
+                            )
+                            dump["step_pelvis_quat"].append(
+                                tt(robot.data.root_quat_w)[:m].cpu().numpy()
+                            )
+                            dump["step_objects"].append(scene[2][:m])
+                            dump["step_palms"].append(scene[3][:m])
                     if judge.done[:m].all():
                         break
             judge.finish(t, "time limit")
@@ -451,7 +465,8 @@ def main() -> None:
                 args.dump.mkdir(parents=True, exist_ok=True)
                 arrays = {k: np.stack(v) for k, v in dump.items() if v}
                 np.savez_compressed(args.dump / f"batch-{seeds[0]}.npz", seeds=np.array(seeds),
-                                    execute=args.execute, **arrays)  # fmt: skip
+                                    execute=args.execute, objects=np.array(L.OBJECT_NAMES),
+                                    **arrays)  # fmt: skip
             for i in range(m):
                 r = judge.result(i)
                 results.append({"seed": seeds[i], "instruction": texts[i], **r})
