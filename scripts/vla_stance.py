@@ -81,6 +81,12 @@ def expert_stance(folder: Path, seed: int) -> dict | None:
     return {"hand": hand, "arm_up_s": k * DT, "forward": forward, "side": side}
 
 
+def shown(path: Path) -> str:
+    """A path as it is recorded: in full if relative, by its last part if absolute (a scratch
+    folder's full path can hold an account name, which does not belong in a result file)."""
+    return path.name if path.is_absolute() else str(path)
+
+
 def main() -> None:
     args = parser.parse_args()
     result = json.loads(args.result.read_text())
@@ -181,7 +187,7 @@ def main() -> None:
     for key, c in summary["by_hand"].items():
         print(f"[stance] {key}: {c['solved']} of {c['episodes']} solved")
     provenance.save_json(args.out, {
-        "result": str(args.result), "dump": str(args.dump), "recordings": str(args.recordings),
+        "result": str(args.result), "dump": shown(args.dump), "recordings": str(args.recordings),
         "low_level": result["low_level"],
         "approach_recordings": result.get("approach_recordings"),
         "run_commit": result["provenance"]["git"]["commit"],
