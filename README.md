@@ -68,9 +68,10 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
 > layouts: it had learned our controller's posture as part of its cue to reach. A second
 > GR00T, trained the same way on demonstrations through NVIDIA's controller, solves 65 of 256
 > through NVIDIA's and none through ours; on the 32 layouts examined its failures are in the
-> walk up to the table, and after the expert's walk-up it solves 30 of them (one training run
-> each). Stage 5, the failure study, is next; π0.5, a second VLA, is left for the end
-> ([roadmap](#roadmap)).
+> walk up to the table, and after the expert's walk-up it solves 30 of them. Stage 5, the
+> failure study, is under way: a second training run of each model gives the same gap (67-70%
+> against 25-33% of the 256 validation layouts), and where the robot stands when it starts to
+> reach explains it. π0.5, a second VLA, is left for the end ([roadmap](#roadmap)).
 
 **Contents:** [Highlights](#highlights) · [The project](#the-project) ·
 [How it works](#how-it-works) · [Results](#results) ·
@@ -123,20 +124,24 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
   same way on the expert's demonstrations through NVIDIA's controller, solves none of 256
   through ours and 64-65 through NVIDIA's, where the first solves 173 through ours (124
   layouts against 16, p = 7e-22). The scripted expert does slightly better through NVIDIA's
-  controller, so a controller's worth under an expert does not carry over to a learned policy.
-  One training run each (D-061).
+  controller, so a controller's worth under an expert does not carry over to a learned policy
+  (D-061). A second training run of each recipe gives the same gap: 67-70% through ours
+  against 25-33% through NVIDIA's, each model run twice over the 256 layouts (D-068).
 - **The difference is traced to one phase.** The second GR00T stands at the right distance
   from the table but often 10-20 cm to one side, and then its hand comes down on a
   neighbouring object. With the expert's recorded commands for the walk-up and the model for
   everything after, it solves 30 of 32 layouts (alone: 10 and 15); the first GR00T through
   our controller solves 28 of 32 under the same test, and no difference between the two is
   shown. Reach, grasp, carry and placement work through both controllers; what differs is how
-  exactly each VLA walks up (D-062: 32 layouts, one training run each).
+  exactly each VLA walks up (D-062, 32 layouts). On all 256 layouts and both training runs of
+  each recipe, the models trained through our controller stand within 6 cm of the expert's
+  spot in 80% of their episodes and those trained through NVIDIA's in 27%; from 10 cm or more
+  off, 1 of 556 episodes is solved (D-068).
 - **Evaluated like a study, not a demo.** Three training seeds per controller configuration
   (the VLA runs of stage 4 are one seed each), development
   seeds for choices and frozen test seeds reported in full for every candidate recipe (one
   problem first seen there led to D-024), 95% Wilson intervals, and result files stamped with
-  their commit, code hash, package versions and GPU. 67 decisions are logged with what each one
+  their commit, code hash, package versions and GPU. 68 decisions are logged with what each one
   cost.
 - **Debugged in the open.** Four problems were found and fixed on the way (slow walking, falls at
   full arm ranges, too short a history, lost turning), each traced to its cause with an
@@ -167,9 +172,11 @@ same VLA as a baseline. Stage 4 found that this swap alone does not compare the 
 VLA trained on demonstrations through one controller fails through the other, in both
 directions (D-059 to D-061), so the comparison pairs each controller with a VLA trained
 through it. The first such pair solves 173 of 256 validation layouts on our controller and 65
-on NVIDIA's (one training run each). On the 32 layouts examined step by step, the difference
-is in how exactly each VLA walks up to the table: after the expert's walk-up both do the
-reach and the carry (D-062).
+on NVIDIA's, and a second training run of each gives the same gap (67-70% against 25-33%,
+D-068). The difference is in how exactly each VLA walks up to the table: after the expert's
+walk-up both do the reach and the carry (D-062, 32 layouts), and on all 256 layouts the
+models trained through NVIDIA's controller stand in the wrong place three times in four
+(D-068).
 
 **Stack:** Isaac Lab 3.0 on the Newton physics engine (NVIDIA Warp) · rsl_rl (PPO and
 distillation) · PyTorch · ONNX Runtime · MuJoCo 3.12 · Isaac Sim 6.2 (PhysX) · Slurm and
@@ -447,9 +454,9 @@ the expert sent. Closed loop through the stage 1 controller, judged like the exp
   expert's recorded commands for the walk-up and run 5 for the rest it solves 30 of 32
   (alone: 10 and 15), and run 2 through ours 28 of 32 (alone: 22). The evaluation loop is
   ruled out and no batch effect is shown; the hand is not separated from the stance; why
-  run 5's walk-up is less exact is not known, and may belong to this one fine-tune (D-062,
-  corrected in D-063). Snapping GR00T's weak velocity commands to the expert's all-or-nothing
-  ones changes neither model's stance nor its success (D-064).
+  run 5's walk-up is less exact is not known (D-062, corrected in D-063); a second fine-tune
+  of the same recipe walks up as inexactly (D-068). Snapping GR00T's weak velocity commands
+  to the expert's all-or-nothing ones changes neither model's stance nor its success (D-064).
 - **One training run per setup.** One seed each; run 2's two late checkpoints are not shown
   to differ (p = 0.10), and the choice between them was made on validation before the test
   layouts were run. Details: [results/stage4](results/stage4/README.md) (D-055 to D-065).
@@ -554,9 +561,9 @@ docstring; times on the RTX 4070):
   alone and have not been checked against recordings.
 - **Each of the two GR00T models only works with the controller that recorded its
   demonstrations.** Through NVIDIA's controller ours solves none of 256 layouts, and one
-  trained on NVIDIA's demonstrations solves none through ours (D-059 to D-061). The two
-  matched pairs (173 and 65 of 256) are one training run each, so their gap may belong to
-  those two fine-tunes; the walk-up diagnosis (D-062) is 32 layouts on the workstation.
+  trained on NVIDIA's demonstrations solves none through ours (D-059 to D-061). The gap
+  between the two matched pairs rests on two training runs of each recipe (D-068), not more;
+  why the models trained through NVIDIA's controller walk up less exactly is not known.
 - **Closed-loop numbers are not exactly repeatable.** In stage 4 GR00T's sampling noise was
   not seeded and each layout was run once; one layout's outcome changes between runs (only 6
   of 32 layouts were solved in both of two runs of the same model, D-062). A seed does not
