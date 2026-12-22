@@ -64,6 +64,8 @@ def target_in_body(target, pelvis, yaw, hand: str) -> tuple[float, float]:
 
 def expert_stance(folder: Path, seed: int) -> dict | None:
     """The expert's hand, arm-up time and the target in its body frame, from its recording."""
+    if not (folder / f"{seed}.npz").exists():
+        return None
     d = np.load(folder / f"{seed}.npz")
     meta = json.loads(str(d["meta"]))
     names = list(meta["joint_names"])
@@ -77,6 +79,12 @@ def expert_stance(folder: Path, seed: int) -> dict | None:
     pose = d["root_pose"][k]
     forward, side = target_in_body(target, pose, yaw_of(pose[3:7]), hand)
     return {"hand": hand, "arm_up_s": k * DT, "forward": forward, "side": side}
+
+
+def shown(path: Path) -> str:
+    """A path as it is recorded: in full if relative, by its last part if absolute (a scratch
+    folder's full path can hold an account name, which does not belong in a result file)."""
+    return path.name if path.is_absolute() else str(path)
 
 
 def main() -> None:
@@ -179,7 +187,7 @@ def main() -> None:
     for key, c in summary["by_hand"].items():
         print(f"[stance] {key}: {c['solved']} of {c['episodes']} solved")
     provenance.save_json(args.out, {
-        "result": str(args.result), "dump": str(args.dump), "recordings": str(args.recordings),
+        "result": str(args.result), "dump": shown(args.dump), "recordings": str(args.recordings),
         "low_level": result["low_level"],
         "approach_recordings": result.get("approach_recordings"),
         "run_commit": result["provenance"]["git"]["commit"],

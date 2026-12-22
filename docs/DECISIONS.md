@@ -75,6 +75,9 @@ items at the [end](#open-items)):
 | [D-063](#d-063-stage-4-audited-corrections-to-d-057-to-d-062-2026-12-12) | Stage 4 audited: corrections to D-057 to D-062 | 2026-12-12 |
 | [D-064](#d-064-snapping-gr00ts-weak-velocity-commands-does-not-tighten-its-walk-up-2026-12-12) | Snapping GR00T's weak velocity commands does not tighten its walk-up | 2026-12-12 |
 | [D-065](#d-065-stage-4-closes-with-gr00t-n16-π05-moves-to-the-end-2026-12-12) | Stage 4 closes with GR00T N1.6; π0.5 moves to the end | 2026-12-12 |
+| [D-066](#d-066-stage-5s-design-is-accepted-2026-12-12) | Stage 5's design is accepted | 2026-12-12 |
+| [D-067](#d-067-evaluations-get-a-sampling-seed-two-passes-and-every-steps-state-the-same-seed-does-not-make-a-run-repeat-2026-12-12) | Evaluations get a sampling seed, two passes and every step's state; the same seed does not make a run repeat | 2026-12-12 |
+| [D-068](#d-068-the-gap-between-the-two-pairs-holds-on-a-second-training-run-and-where-the-robot-stands-explains-it-on-all-256-layouts-2026-12-13) | The gap between the two pairs holds on a second training run, and where the robot stands explains it on all 256 layouts | 2026-12-13 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2105,6 +2108,149 @@ items at the [end](#open-items)):
   - the open points: one training run per setup, sampling that is not seeded, each layout run
     once, and no cause yet for run 5's inexact walk-up (D-062 to D-064). The weights of runs 3
     and 4 are on the cluster's scratch storage only (D-058).
+
+## D-066: Stage 5's design is accepted (2026-12-12)
+
+- **What:** [STAGE5_DESIGN.md](STAGE5_DESIGN.md) is the plan for stage 5, with its nine
+  choices settled:
+  1. the test layouts stay single-use (D-056's 267 of 384 is the test number); stage 5's
+     tables are on the 256 validation layouts, and the levels of the harder conditions are
+     chosen on development layouts first;
+  2. run 2 and run 5 are each trained a second time with another training seed;
+  3. every layout is evaluated twice, with two sampling seeds;
+  4. our ablated controllers go under a VLA only as a 32-layout pilot; no VLA is trained per
+     ablated controller;
+  5. the ideal body (D-032) is built last, for the expert's rows only, and dropped if time is
+     short;
+  6. the plan's four harder conditions (heavier objects, a slippery floor, pushes, sensor
+     delay) are run at two levels each;
+  7. the task is not ported to MuJoCo;
+  8. what is released, and under which licence, is decided at the end and before any upload;
+  9. the expert's controller grid runs on the cluster.
+- **Why:** stage 4 showed that a controller can be judged under a VLA only if the VLA was
+  trained through it (D-059 to D-061), and that the stage 4 numbers rest on single training
+  runs, sampling that is not seeded and one pass per layout (D-063). The design puts
+  repeatable evaluations and second training runs first, reads failure causes from recorded
+  state, and compares the ablated controllers where no mismatch can enter: under the expert.
+- **Cost:** about a week and a half, most of it queue time: 12 h of an L40S for the two
+  training runs and roughly 24 h for the evaluations. D-032's grid loses its "ideal body under
+  the VLA" cell and, unless the pilot of choice 4 works, the "ablated controller under the VLA"
+  cells. One more VLA per controller (about 8 h each) would restore them and is not planned.
+
+## D-067: Evaluations get a sampling seed, two passes and every step's state; the same seed does not make a run repeat (2026-12-12)
+
+- **What:** part A of [STAGE5_DESIGN.md](STAGE5_DESIGN.md).
+  - **A sampling seed.** [scripts/groot_server.py](../scripts/groot_server.py) starts GR00T's
+    own policy server unchanged with one more endpoint, `seed`; `vla_eval.py --policy-seed`
+    calls it at the start of every batch of robots and writes the number into the result
+    file. Asked the same observations after the same seed, the server gives the same answers
+    (largest difference 0); after another seed, different ones.
+  - **The cluster evaluation**
+    ([msi/jobs/groot_closed_loop.sbatch](../msi/jobs/groot_closed_loop.sbatch)) runs one pass
+    per sampling seed, keeps every control step's joint, pelvis, palm and object positions
+    (no pictures) and writes each pass's stance table. A pass whose result exists is skipped.
+  - **A training seed**: `groot_finetune.py --seed` sets GR00T's `data.seed`. Runs 1 to 5 all
+    used its default, 42.
+  - **The same seed does not make a closed-loop run repeat.** Two runs of the same eight
+    validation layouts with sampling seed 1 (the workstation, eight robots at a time, code
+    68ccfca; [scripts/vla_repeat.py](../scripts/vla_repeat.py)):
+
+    | | Run 5 through NVIDIA's controller | Run 2 through ours |
+    |---|---:|---:|
+    | The policy's first answers differ by | 0 | 0 |
+    | Largest joint difference after the first control step | 3e-8 rad | 3e-8 rad |
+    | After 10 steps | 4e-4 rad | 1e-3 rad |
+    | After 50 steps (1 s) | 0.008 rad | 0.04 rad |
+    | Pelvis more than 1 cm from its place in the other run after (median) | 3.8 s | 3.2 s |
+    | Episodes with the same label | 4 of 8 | 8 of 8 |
+    | Episodes with the same label and end time | 0 of 8 | 0 of 8 |
+    | Solved | 3 and 1 | 7 and 7 |
+
+- **Why:** D-063 named the sampling noise as a reason closed-loop numbers move between runs.
+  It is one reason, not the only one. The runs start from identical states and get identical
+  first answers, and still differ in the eighth decimal after one control step: the
+  simulation, on the GPU, does not compute the same step twice to the last bit. The closed
+  loop grows that to a thousandth of a radian in ten steps, so the policy's second call
+  already sees another state. A seed therefore names a run's sampling noise; it cannot make
+  the run repeat.
+- **Cost:**
+  - No closed-loop number in this project can be reproduced exactly, with or without a seed.
+    Totals over many layouts and passes are what can be compared; one layout's outcome is a
+    draw. D-066's two passes per layout stay, with seeds 1 and 2.
+  - Eight layouts and one pair of runs per controller: enough to show that runs do not
+    repeat (0 of 16 episodes end at the same time), not to say how often their labels agree.
+  - Whether the simulation can be made exactly repeatable was not looked into.
+  - About 20 minutes of the workstation's GPU. Files:
+    [results/stage5/repeat/](../results/stage5/repeat/).
+
+## D-068: The gap between the two pairs holds on a second training run, and where the robot stands explains it on all 256 layouts (2026-12-13)
+
+- **What:** part B of [STAGE5_DESIGN.md](STAGE5_DESIGN.md), and the stance measure of D-062
+  at full size.
+  - **Two new training runs**, each a copy of an old one with training seed 43 in place of
+    GR00T's default 42: run 6 is run 2 (demonstrations through our controller), run 7 is
+    run 5 (through NVIDIA's). Cluster jobs 9816456 and 9816457, an L40S, 5 h 59 min each (0.93
+    steps per second), peak GPU memory 39.14 GiB, code 28c3109; final losses 0.0053 and 0.0047
+    (runs 2 and 5: 0.0054 and 0.0048).
+  - **Validation layouts 40000-40255, each model through its own controller, two passes**
+    (sampling seeds 1 and 2, D-067; A40s, 32 robots at a time, code 28c3109, the same judge
+    and settings as stage 4; checkpoint 20,000 of each, fixed beforehand):
+
+    | Model | Trained through | Training seed | Pass 1 | Pass 2 |
+    |---|---|---:|---:|---:|
+    | run 2 | ours | 42 | 177 (69.1%, 63.2-74.5%) | 180 (70.3%, 64.4-75.6%) |
+    | run 6 | ours | 43 | 176 (68.8%, 62.8-74.1%) | 172 (67.2%, 61.2-72.6%) |
+    | run 5 | NVIDIA's | 42 | 79 (30.9%, 25.5-36.8%) | 84 (32.8%, 27.4-38.8%) |
+    | run 7 | NVIDIA's | 43 | 66 (25.8%, 20.8-31.5%) | 64 (25.0%, 20.1-30.6%) |
+
+  - **The gap holds.** Either model of one pair against either of the other, pass by pass,
+    the pair on our controller solves 34 to 45 points more (eight comparisons on the same
+    layouts, each p below 1e-14, sign test).
+  - **The training seed.** Run 6 against run 2 shows no difference (38 layouts against 39,
+    p = 1.0; 34 against 42, p = 0.42). Run 7 is below run 5 by 5 and 8 points (26 against 39,
+    p = 0.14; 20 against 40, p = 0.013).
+  - **The two passes** of a model agree in total within 2 points, and still 60 to 81 of the
+    256 layouts are solved in only one of them.
+  - **Where the robot stands**, from every control step's state kept on the cluster
+    ([scripts/vla_stance.py](../scripts/vla_stance.py); both passes of each model; distances
+    from the expert's spot are sideways, along the table):
+
+    | | Stance within 6 cm of the expert's spot | Solved there | Solved 10 cm or more off | Median sideways error |
+    |---|---:|---:|---:|---:|
+    | run 2, through ours | 390 of 487 episodes | 319 | 2 of 25 | 2.8 cm |
+    | run 6, through ours | 404 of 504 | 325 | 2 of 36 | 2.9 and 3.1 cm |
+    | run 5, through NVIDIA's | 147 of 504 | 111 | 0 of 261 | 10.5 and 10.8 cm |
+    | run 7, through NVIDIA's | 122 of 510 | 83 | 1 of 295 | 12.4 and 11.3 cm |
+
+    The pair on our controller stands within 6 cm in 80% of its episodes, the pair on
+    NVIDIA's in 27%. From a stance within 6 cm they solve 81% and 72%; from 10 cm or more
+    off, 4 of 61 and 1 of 556.
+- **Why:** D-063 named one training run per setup as the stage 4 results' main weakness: the
+  gap between the pairs (D-061), and the inexact walk-up of the pair on NVIDIA's controller
+  (D-062, on 32 layouts), might have belonged to single fine-tunes. They do not. A second
+  fine-tune of each recipe gives the same picture, on all 256 layouts and in both passes: the
+  models trained through NVIDIA's controller stop in the wrong place three times in four, and
+  from the wrong place almost nothing is solved.
+- **Cost:**
+  - Two training runs per recipe, not more: enough to say the gap is not one run's accident,
+    not to put a number on run-to-run spread. Run 7 against run 5 suggests it is several
+    points for the pair on NVIDIA's controller.
+  - Runs 6 and 7 were given `--seed 43`, which the launcher writes into GR00T's `data.seed`.
+    The job logs do not print it; the configuration saved with each run on the cluster was
+    read back on 2026-12-22 and says seed 43 for both.
+  - Run 5's single pass in stage 4 gave 65 of 256 (D-061); its two passes here give 79 and
+    84 (against the old pass: 43 layouts to 29, p = 0.12, and 45 to 26, p = 0.03). Run 2's 173
+    is matched (177 and 180). Whether run 5's difference is chance or something between the
+    two evaluations (an L40S then, A40s now; sampling seeded now) is not known.
+  - At a stance within 6 cm both pairs solve less often with another hand than the expert's
+    (ours 73% against 86%; NVIDIA's 52% against 82%), so the hand costs something of its own;
+    D-062 could only suspect it.
+  - Why the models trained through NVIDIA's controller walk up less exactly is still open.
+  - The stance tables were made on the cluster; the path of the per-step state they name is
+    cut to its folder name in the repository's copies (the full path holds an account name),
+    and the stance script now records such paths that way itself.
+  - Compute: 12 h of an L40S for the trainings, 8 h of A40s for the four evaluations.
+  Files: [results/stage5/pairs/](../results/stage5/pairs/).
 
 ## Open items
 

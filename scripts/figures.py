@@ -18,6 +18,11 @@ GitHub's light and dark themes):
 - falls: falls per test condition on the MuJoCo test seeds, three generations of students.
 - stage3: the scripted expert through our controller and NVIDIA's: failures on the matched
   layouts (D-046), and its commands replayed open loop at 50 and 25 Hz (D-048).
+- stance: where the robot stops at the table and how often it then solves the layout, the
+  GR00T models trained through our controller against those through NVIDIA's (D-068).
+- stops: the same stops seen from above, one dot per episode (D-068).
+- progress: GR00T's success from the first try to the test layouts, beside the scripted
+  expert (D-054 to D-057).
 
     .venv/bin/python scripts/figures.py stage3   (only the named figures)
 """
@@ -25,6 +30,7 @@ GitHub's light and dark themes):
 from __future__ import annotations
 
 import json
+import random
 from pathlib import Path
 
 import matplotlib
@@ -761,8 +767,159 @@ def stage3(t, mode):
     plt.close(fig)
 
 
+# --- stance -------------------------------------------------------------------------------
+
+
+def stance(t, mode):
+    def pooled(runs):
+        """Episodes and solved episodes per distance bin, over both runs' two passes."""
+        out: dict[tuple, list[int]] = {}
+        for run in runs:
+            for p in (1, 2):
+                path = Path("results/stage5/pairs") / f"{run}-p{p}-stance.json"
+                for b in load_json(path)["summary"]["bins"]:
+                    row = out.setdefault((b["from_cm"], b["to_cm"]), [0, 0])
+                    row[0] += b["episodes"]
+                    row[1] += b["solved"]
+        return out
+
+    series = (
+        (
+            "GR00T trained through this project's controller",
+            "after",
+            pooled(("run2-ours", "run6-ours")),
+        ),
+        (
+            "GR00T trained through NVIDIA's controller",
+            "before",
+            pooled(("run5-nvidia", "run7-nvidia")),
+        ),
+    )
+    bins = list(series[0][2])
+    names = [f"{lo}+" if hi is None else f"{lo}-{hi}" for lo, hi in bins]
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 3.9), dpi=150)
+    w = 0.38
+    titles = ("Where the robot stops", "How often it then succeeds")
+    for ax, title in zip(axes, titles, strict=True):
+        style(ax, t)
+        ax.grid(axis="x", visible=False)
+        for i, (label, key, rows) in enumerate(series):
+            total = sum(n for n, _ in rows.values())
+            for j, b in enumerate(bins):
+                n, solved = rows[b]
+                v = 100 * n / total if ax is axes[0] else 100 * solved / n
+                x = j + (i - 0.5) * (w + 0.03)
+                ax.bar(x, v, w, color=t[key], linewidth=0, label=label if j == 0 else None)
+                shown = "<1%" if 0 < v < 0.5 else f"{v:.0f}%"
+                ax.text(x, v + 1.5, shown, color=t["ink2"], fontsize=8, ha="center")
+        ax.set_xticks(range(len(bins)), names)
+        ax.set_ylim(0, 100)
+        ax.set_yticks([0, 25, 50, 75, 100], ["0%", "25%", "50%", "75%", "100%"])
+        ax.set_xlabel("sideways distance from the expert's spot (cm)", color=t["ink2"], fontsize=9)
+        ax.set_title(title, loc="left", color=t["ink"], fontsize=11, fontweight="bold", pad=8)
+    axes[0].set_ylabel("share of episodes", color=t["ink2"], fontsize=9)
+    axes[1].set_ylabel("episodes solved", color=t["ink2"], fontsize=9)
+    leg = fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=2,
+                     frameon=False, fontsize=9, bbox_to_anchor=(0.5, 0.0))  # fmt: skip
+    plt.setp(leg.get_texts(), color=t["ink"])
+    fig.patch.set_alpha(0)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.9, bottom=0.27, wspace=0.24)
+    fig.savefig(OUT / f"stance-{mode}.png", transparent=True)
+    plt.close(fig)
+
+
+def stops(t, mode):
+    panels = (
+        ("Trained through this project's controller", ("run2-ours", "run6-ours"), "after"),
+        ("Trained through NVIDIA's controller", ("run5-nvidia", "run7-nvidia"), "before"),
+    )
+    fig, axes = plt.subplots(1, 2, figsize=(9.6, 4.2), dpi=150, sharey=True)
+    for ax, (title, runs, key) in zip(axes, panels, strict=True):
+        eps = []
+        for run in runs:
+            for p in (1, 2):
+                path = Path("results/stage5/pairs") / f"{run}-p{p}-stance.json"
+                eps += [e for e in load_json(path)["episodes"] if "off_side" in e]
+        style(ax, t)
+        ax.axvspan(-6, 6, color=t["muted"], alpha=0.16, linewidth=0)
+        # The files hold where the target is as the robot sees it; the robot's own place is the
+        # opposite of that.
+        dots = [
+            (-100 * e["off_side"], -100 * e["off_forward"], e["label"] == "success") for e in eps
+        ]
+        random.Random(0).shuffle(dots)  # so that neither outcome hides the other
+        shown = [d for d in dots if abs(d[0]) <= 40 and -16 <= d[1] <= 11]
+        print(f"[stops] {title}: {len(dots) - len(shown)} of {len(dots)} episodes out of view")
+        ax.scatter(
+            [d[0] for d in shown],
+            [d[1] for d in shown],
+            s=11,
+            facecolors=[t[key] if d[2] else "none" for d in shown],
+            edgecolors=[t[key] if d[2] else t["muted"] for d in shown],
+            linewidths=0.8,
+        )
+        ax.scatter([], [], s=24, color=t[key], label="solved")
+        ax.scatter([], [], s=24, facecolors="none", edgecolors=t["muted"], label="failed")
+        ax.plot(0, 0, marker="+", color=t["ink"], markersize=13, markeredgewidth=2)
+        ax.set_xlim(-40, 40)
+        ax.set_ylim(-16, 11)
+        ax.set_aspect("equal")
+        ax.set_xticks([-40, -20, 0, 20, 40])
+        ax.set_yticks([-10, 0, 10])
+        ax.set_title(title, loc="left", color=t["ink"], fontsize=11, fontweight="bold", pad=8)
+        ax.set_xlabel("sideways (cm), toward the working hand →", color=t["ink2"], fontsize=9)
+        leg = ax.legend(loc="lower center", ncol=2, frameon=False, fontsize=9,
+                        bbox_to_anchor=(0.5, -0.62), handletextpad=0.2)  # fmt: skip
+        plt.setp(leg.get_texts(), color=t["ink"])
+    axes[0].set_ylabel("toward the table (cm) →", color=t["ink2"], fontsize=9)
+    fig.patch.set_alpha(0)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.93, bottom=0.24, wspace=0.08)
+    fig.savefig(OUT / f"stops-{mode}.png", transparent=True, bbox_inches="tight", pad_inches=0.08)
+    plt.close(fig)
+
+
+# --- progress -----------------------------------------------------------------------------
+
+
+def progress(t, mode):
+    from pi_wbc.stats import wilson_interval
+
+    def solved(path):
+        d = load_json(Path("results/stage4") / path)
+        n = d["episodes"]
+        return d["success"], len(n) if isinstance(n, list) else n
+
+    rows = (
+        ("First try: arm commands\nrelative to the measured angles",
+         *solved("closed_loop/run1-ck18000-val-newlight.json"), "after"),
+        ("Absolute arm commands", *solved("closed_loop/run2-ck20000-val.json"), "after"),
+        ("Final test, unseen layouts", *solved("closed_loop/run2-ck20000-test.json"), "after"),
+        ("Scripted expert, which sees\nthe true state (same layouts)",
+         *solved("judge/expert-test-60384-60767.json"), "third"),
+    )  # fmt: skip
+    print("[progress]", [(k, n) for _, k, n, _ in rows])
+    fig, ax = plt.subplots(figsize=(8.2, 3.1), dpi=150)
+    style(ax, t)
+    ax.grid(axis="y", visible=False)
+    for j, (_, k, n, key) in enumerate(rows):
+        lo, hi = (100 * v for v in wilson_interval(k, n))
+        ax.barh(j, 100 * k / n, 0.52, color=t[key], linewidth=0)
+        ax.plot([lo, hi], [j, j], color=t["ink"], linewidth=1.2)
+        ax.text(hi + 1.5, j, f"{100 * k / n:.1f}%  ({k} of {n})", color=t["ink"], fontsize=9,
+                va="center")  # fmt: skip
+    ax.set_yticks(range(len(rows)), [r[0] for r in rows])
+    ax.set_ylim(len(rows) - 0.5, -0.5)
+    ax.set_xlim(0, 126)
+    ax.set_xticks([0, 25, 50, 75, 100], ["0%", "25%", "50%", "75%", "100%"])
+    ax.set_xlabel("layouts solved (line: 95% Wilson interval)", color=t["ink2"], fontsize=9)
+    fig.patch.set_alpha(0)
+    fig.subplots_adjust(left=0.27, right=0.98, top=0.97, bottom=0.17)
+    fig.savefig(OUT / f"progress-{mode}.png", transparent=True)
+    plt.close(fig)
+
+
 FIGURES = {f.__name__: f for f in (turning, kicks, ablation, tracking, training, engines, falls,
-                                    stage3)}  # fmt: skip
+                                    stage3, stance, stops, progress)}  # fmt: skip
 
 
 def main() -> None:
