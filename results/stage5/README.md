@@ -69,7 +69,8 @@ twice (sampling seeds 1 and 2; cluster, A40s, 32 robots at a time, code 28c3109)
 
 **Where the robot stands when its arm comes up**, for all four models, from every control
 step's state kept on the cluster (both passes of each; the spot is the expert's own mean
-stance for that hand through that controller):
+stance for that hand through that controller, and distances from it are sideways, along the
+table):
 
 | | Stance within 6 cm of the spot | Solved there | Solved 6 to 10 cm off | Solved 10 cm or more off | Median sideways error |
 |---|---:|---:|---:|---:|---:|

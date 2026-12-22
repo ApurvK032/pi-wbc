@@ -2212,7 +2212,8 @@ items at the [end](#open-items)):
   - **The two passes** of a model agree in total within 2 points, and still 60 to 81 of the
     256 layouts are solved in only one of them.
   - **Where the robot stands**, from every control step's state kept on the cluster
-    ([scripts/vla_stance.py](../scripts/vla_stance.py); both passes of each model):
+    ([scripts/vla_stance.py](../scripts/vla_stance.py); both passes of each model; distances
+    from the expert's spot are sideways, along the table):
 
     | | Stance within 6 cm of the expert's spot | Solved there | Solved 10 cm or more off | Median sideways error |
     |---|---:|---:|---:|---:|
@@ -2234,9 +2235,9 @@ items at the [end](#open-items)):
   - Two training runs per recipe, not more: enough to say the gap is not one run's accident,
     not to put a number on run-to-run spread. Run 7 against run 5 suggests it is several
     points for the pair on NVIDIA's controller.
-  - Runs 6 and 7 were given `--seed 43`, which the launcher writes into GR00T's `data.seed`;
-    the job logs do not print it, and the configuration saved with the checkpoints on the
-    cluster has not been read back yet.
+  - Runs 6 and 7 were given `--seed 43`, which the launcher writes into GR00T's `data.seed`.
+    The job logs do not print it; the configuration saved with each run on the cluster was
+    read back on 2026-12-22 and says seed 43 for both.
   - Run 5's single pass in stage 4 gave 65 of 256 (D-061); its two passes here give 79 and
     84 (against the old pass: 43 layouts to 29, p = 0.12, and 45 to 26, p = 0.03). Run 2's 173
     is matched (177 and 180). Whether run 5's difference is chance or something between the
