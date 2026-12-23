@@ -38,8 +38,20 @@ I trained GR00T the same way twice: once on demonstrations through my controller
 NVIDIA's released G1 controller. Through mine it solves **67-70%** of the validation layouts;
 through NVIDIA's, **25-33%**. Repeating both trainings with a new seed gave the same gap.
 
-Most of the difference is not in the grasping but in where the robot stops walking. Seen from
-above, one dot per episode:
+The difference is not in the grasping. It is in where the robot stops walking. When a scripted
+expert walks the robot to the table and GR00T does the rest, the gap disappears, and the pair
+that was far behind even comes out slightly ahead:
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/figures/handover-dark.png">
+  <img src="results/figures/handover-light.png" alt="Layouts solved by the models trained through this project's controller and through NVIDIA's. GR00T doing everything: 69% and 29%. The expert walks and GR00T does the rest: 87% and 94%. The expert doing everything: 96% and 95%" width="760">
+</picture>
+</p>
+<p align="center"><em>256 layouts. Each GR00T bar is the mean of four runs (two trained models, two passes
+each), shown as dots.</em></p>
+
+Seen from above, one dot per episode, this is where GR00T stops when it walks by itself:
 
 <p align="center">
 <picture>
@@ -64,9 +76,9 @@ The same episodes, counted by distance:
   or more, they solve 5 of 617.
 - **They stop in different places.** The models trained through my controller stop within 6 cm in
   80% of episodes, those trained through NVIDIA's in 27%.
-- **Fix only the walk, and the task mostly works.** When the scripted expert's recorded commands do the
-  walking and the model trained through NVIDIA's controller does the rest, it solves 30 of 32
-  layouts. Alone it solved 10 and 15 of the same 32.
+- **Fix only the walk, and the task works.** With the expert's recorded walk, the models trained
+  through NVIDIA's controller go from 25-33% to 92-96%, about what the expert itself reaches.
+  Mine go from 67-70% to 85-88%.
 - **It is not simply a worse controller.** The scripted expert does slightly *better* through
   NVIDIA's (96.4% against 92.8%).
 
@@ -76,7 +88,7 @@ The same episodes, counted by distance:
 <p align="center"><em>What the failure looks like: asked for the blue bottle, the robot stops too far to
 one side and its hand comes down on the yellow can.</em></p>
 
-Why the second model walks up less exactly is still open. The evidence is in
+Why the models trained through NVIDIA's controller walk up less exactly is still open. The evidence is in
 [stage 4](results/stage4/README.md) and [stage 5](results/stage5/README.md).
 
 ## How it works
@@ -154,7 +166,7 @@ More numbers, plots, ablations and mistakes: **[the project in detail](docs/DETA
 - Success rates come with 95% intervals. Controller results use three training seeds.
 - An audit of the MuJoCo test bench found eight faults. They were fixed and every published
   bench number was rerun, including one that got worse.
-- [68 decisions](docs/DECISIONS.md) are logged with their reasons and costs, failed ideas included.
+- [69 decisions](docs/DECISIONS.md) are logged with their reasons and costs, failed ideas included.
 
 ## Limits
 
