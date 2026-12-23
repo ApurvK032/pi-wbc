@@ -98,15 +98,12 @@ Why the models trained through NVIDIA's controller walk up less exactly is still
 
 ## How it works
 
-```mermaid
-flowchart LR
-    I["Instruction +<br/>head camera"] --> V["GR00T N1.6<br/><b>what to do</b>"]
-    V -- "walking speed, body height,<br/>torso lean" --> C["RL controller, 50 Hz<br/><b>how to stay up</b>"]
-    V -- "arm and hand targets" --> G["Unitree G1"]
-    C -- "15 leg and waist joints" --> G
-    G -- "joint encoders, IMU" --> C
-    G -- "camera, joint angles" --> V
-```
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/figures/system-dark.png">
+  <img src="results/figures/system-light.png" alt="The instruction goes to GR00T N1.6, which decides what to do. It sends walking speed, body height and torso lean to the RL controller, and arm and hand targets straight to the robot. The controller runs at 50 Hz and drives the 15 leg and waist joints from the joint encoders and IMU. The head camera and joint angles go back to GR00T" width="860">
+</picture>
+</p>
 
 1. **Controller.** A teacher learns with PPO across 4,096 simulated robots, using information a
    real robot cannot measure. A student that sees only the IMU and joint encoders then learns to
