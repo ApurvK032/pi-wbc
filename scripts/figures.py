@@ -25,6 +25,7 @@ GitHub's light and dark themes):
   expert, for the pairs on our controller and on NVIDIA's (D-069).
 - failures: where failed episodes went wrong first, GR00T alone and after the expert's
   walk-up, for the pairs on our controller and on NVIDIA's (D-070).
+- system: the two layers and what passes between them (a drawing, no data).
 - progress: GR00T's success from the first try to the test layouts, beside the scripted
   expert (D-054 to D-057).
 
@@ -973,6 +974,46 @@ def failures(t, mode):
     plt.close(fig)
 
 
+def system(t, mode):
+    fig, ax = plt.subplots(figsize=(9.6, 3.5), dpi=150)
+    ax.set_xlim(-0.6, 96.6)
+    ax.set_ylim(0, 35)
+    ax.axis("off")
+    boxes = (  # left edge, width, first line, second line, colour
+        (0, 17, "Instruction", "in plain words", t["muted"]),
+        (26, 17, "GR00T N1.6", "what to do", t["before"]),
+        (55, 18, "RL controller", "how to stay up, 50 Hz", t["after"]),
+        (82, 14, "Unitree G1", "in simulation", t["muted"]),
+    )
+    low, high = 13, 22
+    for x, w, name, role, color in boxes:
+        ax.add_patch(plt.Rectangle((x, low), w, high - low, facecolor="none", edgecolor=color,
+                                   linewidth=2))  # fmt: skip
+        ax.text(x + w / 2, 18.9, name, ha="center", va="center", color=t["ink"], fontsize=11,
+                fontweight="bold")  # fmt: skip
+        ax.text(x + w / 2, 15.8, role, ha="center", va="center", color=t["ink2"], fontsize=8.5)
+
+    def arrow(points, text, at):
+        """A line through the points with a head at the end, and its label centred at `at`."""
+        xs, ys = zip(*points, strict=True)
+        ax.plot(xs[:-1], ys[:-1], color=t["ink2"], linewidth=1.3, solid_joinstyle="miter")
+        ax.annotate("", xy=points[-1], xytext=points[-2], arrowprops={
+            "arrowstyle": "-|>", "color": t["ink2"], "linewidth": 1.3, "shrinkA": 0,
+            "shrinkB": 0})  # fmt: skip
+        ax.text(*at, text, ha="center", va="center", color=t["ink"], fontsize=8.5)
+
+    arrow([(17, 17.5), (26, 17.5)], "", (21, 19))
+    arrow([(43, 17.5), (55, 17.5)], "walking speed,\nheight, lean", (49, 20.2))
+    arrow([(73, 19.5), (82, 19.5)], "leg and\nwaist joints", (77.5, 22.4))
+    arrow([(82, 15.5), (73, 15.5)], "encoders,\nIMU", (77.5, 12.8))
+    arrow([(34.5, 22), (34.5, 29), (89, 29), (89, 22)], "arm and hand targets", (61.7, 30.8))
+    arrow([(89, 13), (89, 6), (34.5, 6), (34.5, 13)], "head camera, joint angles", (61.7, 4.2))
+    fig.patch.set_alpha(0)
+    fig.subplots_adjust(left=0.01, right=0.99, top=0.99, bottom=0.01)
+    fig.savefig(OUT / f"system-{mode}.png", transparent=True)
+    plt.close(fig)
+
+
 def progress(t, mode):
     from pi_wbc.stats import wilson_interval
 
@@ -1012,7 +1053,7 @@ def progress(t, mode):
 
 FIGURES = {f.__name__: f for f in (turning, kicks, ablation, tracking, training, engines, falls,
                                     stage3, stance, stops, handover, failures,
-                                    progress)}  # fmt: skip
+                                    system, progress)}  # fmt: skip
 
 
 def main() -> None:
