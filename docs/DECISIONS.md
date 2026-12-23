@@ -80,6 +80,7 @@ items at the [end](#open-items)):
 | [D-068](#d-068-the-gap-between-the-two-pairs-holds-on-a-second-training-run-and-where-the-robot-stands-explains-it-on-all-256-layouts-2026-12-13) | The gap between the two pairs holds on a second training run, and where the robot stands explains it on all 256 layouts | 2026-12-13 |
 | [D-069](#d-069-given-the-experts-walk-up-the-gap-between-the-two-pairs-is-gone-and-slightly-reversed-on-all-256-layouts-2026-12-23) | Given the expert's walk-up, the gap between the two pairs is gone, and slightly reversed, on all 256 layouts | 2026-12-23 |
 | [D-070](#d-070-most-failures-start-in-gr00ts-walk-to-the-table-no-robot-fell-and-the-controller-mostly-behaves-as-it-does-under-the-expert-2026-12-23) | Most failures start in GR00T's walk to the table; no robot fell, and the controller mostly behaves as it does under the expert | 2026-12-23 |
+| [D-071](#d-071-part-ds-plan-is-accepted-with-a-fair-partner-for-the-controller-without-randomization-2026-12-23) | Part D's plan is accepted, with a fair partner for the controller without randomization | 2026-12-23 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2373,6 +2374,36 @@ items at the [end](#open-items)):
     not predicted.
   - The clip of each kind of failure that the design asks for is not made.
   Files: [results/stage5/failures/](../results/stage5/failures/).
+
+## D-071: Part D's plan is accepted, with a fair partner for the controller without randomization (2026-12-23)
+
+- **What:** [STAGE5_PART_D.md](STAGE5_PART_D.md) replaces section 6 of the stage 5 design. The
+  scripted expert runs through ten controllers in normal conditions and four harder ones (kicks, a
+  slippery floor, a delay, heavier objects) on the 256 validation layouts; GR00T's four models run
+  in the two conditions that cost the expert most. The rules for choosing the levels, for what may
+  be claimed and for what "tests the grip" means are in the plan and in
+  [scripts/condition_levels.py](../scripts/condition_levels.py), written before any run.
+  - **A fair partner.** The design compared our final controller with the ones trained without
+    randomization. They also differ in training length, command ranges, a reward and the history
+    they see (D-022, D-024, D-026, D-028). The partner is now the student of the ablation's own
+    recipe with all randomization on (D-021), three training seeds against three.
+  - **Dropped:** the ideal body, the ablated controllers under GR00T, the controllers trained
+    without the curriculum, and a second level of each condition on the validation layouts.
+  - **Added while writing the code, before any run:** the development layouts are also run in normal
+    conditions, which the grip rule needs; and harder levels are tried if the hardest candidate
+    still leaves more than 85%.
+- **How the conditions apply** ([conditions.py](../src/pi_wbc/stage3/conditions.py)): kicks come
+  from the layout's seed, the same for every controller. Only the feet's friction is lowered, since
+  stage 1's setting would also make the hands slippery. The delay of the leg and waist targets can
+  now be longer than one control step ([delay.py](../src/pi_wbc/delay.py)); with stand-ins for Isaac
+  Lab it gives exactly stage 1's targets at 5 to 20 ms.
+  [check_conditions.py](../scripts/check_conditions.py) reads each part back in the running
+  simulation, and the job stops if one does not apply.
+- **Why:** D-070 found the controller rarely at fault in normal conditions. Whether a more robust
+  one matters can only show where conditions are harder.
+- **Cost:** about 19-23 h of a GPU. Without randomization the ablation's teachers reached the full
+  command ranges, with it 0.80 to 0.85 of them, so that pair still differs in more than one way. A
+  controller that is slower gets more kicks per episode.
 
 ## Open items
 
