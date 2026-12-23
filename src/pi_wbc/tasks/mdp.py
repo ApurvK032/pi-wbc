@@ -22,6 +22,8 @@ from isaaclab.managers import CommandTerm, CommandTermCfg
 from isaaclab.utils import configclass
 from isaaclab.utils.math import wrap_to_pi
 
+from pi_wbc.delay import DelayLine
+
 if TYPE_CHECKING:
     from isaaclab.envs import ManagerBasedRLEnv
 
@@ -625,7 +627,8 @@ class HeightPoseJointPositionAction(JointPositionAction):
 
     With `max_delay_steps` > 0 (step 3's latency randomization), each env draws a delay of 0 to
     that many physics steps at every reset, and for that many physics steps after a new action
-    the PD targets stay at the previous action's (`delayed_targets`).
+    the PD targets stay at the previous action's (`delayed_targets`). `fixed_delay_steps` > 0
+    delays every env's targets by exactly that many physics steps instead (stage 5's part D).
     """
 
     cfg: HeightPoseJointPositionActionCfg
@@ -651,6 +654,11 @@ class HeightPoseJointPositionAction(JointPositionAction):
         self._previous = self._offset.expand(self.num_envs, -1).clone()
         self._fresh = torch.ones(self.num_envs, dtype=torch.bool, device=self.device)
         self._substep = 0
+        self._line = None
+        if cfg.fixed_delay_steps > 0:
+            if cfg.max_delay_steps > 0:
+                raise ValueError("a fixed delay and a random one can't both be set")
+            self._line = DelayLine(cfg.fixed_delay_steps, env.cfg.decimation, self._previous)
 
     @property
     def pose_joint_names(self) -> list[str]:
@@ -669,14 +677,19 @@ class HeightPoseJointPositionAction(JointPositionAction):
         height = self._env.command_manager.get_command(self.cfg.command_name)[:, 0]
         self._processed_actions[:, self._pose_cols] += self.pose_offset(height)
         self._substep = 0
+        if self._line is not None:
+            self._line.push(self._processed_actions)
 
     def apply_actions(self):
-        if self.cfg.max_delay_steps == 0:
+        if self._line is not None:
+            target = self._line.read(self._substep)
+        elif self.cfg.max_delay_steps == 0:
             super().apply_actions()
             return
-        target = delayed_targets(
-            self._previous, self._processed_actions, self._substep, self._delay
-        )
+        else:
+            target = delayed_targets(
+                self._previous, self._processed_actions, self._substep, self._delay
+            )
         self._asset.set_joint_position_target_index(target=target, joint_ids=self._joint_ids)
         self._substep += 1
 
@@ -688,6 +701,8 @@ class HeightPoseJointPositionAction(JointPositionAction):
         # no stale target from the last episode: the "previous" action is the default pose
         self._previous[ids] = self._offset.expand(self.num_envs, -1)[ids]
         self._fresh[ids] = True
+        if self._line is not None:
+            self._line.reset(ids)
 
 
 def delayed_targets(
@@ -705,6 +720,8 @@ class HeightPoseJointPositionActionCfg(JointPositionActionCfg):
     """Command whose first value is the pelvis height."""
     max_delay_steps: int = 0
     """Largest action delay drawn per env at reset, in physics steps (0: no delay)."""
+    fixed_delay_steps: int = 0
+    """The same delay for every env, in physics steps, of any length (0: none)."""
     nominal_height: float = 0.78
     heights: list[float] = MISSING
     """Pelvis heights of the table (m), ascending."""
