@@ -94,7 +94,8 @@ GR00T failure is looked at):
 
 **Two tests that move a layer instead of labelling it**, on all 256 layouts:
 
-- the expert's walk-up, then the policy (D-062's test at full size, for both pairs);
+- the expert's walk-up, then the policy (D-062's test at full size, for both pairs; done in
+  D-069, for all four models: the gap between the pairs is gone);
 - the policy's walk-up, then the expert for the rest: can a perfect manipulator still solve
   the layout from where the policy stopped? This needs the expert to start mid-episode from
   the robot's current place, which it cannot do yet. Optional: built only if the first test

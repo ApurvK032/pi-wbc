@@ -1,0 +1,145 @@
+{
+  "policy": "groot",
+  "recordings": "None",
+  "fps": 50,
+  "replay_rate": null,
+  "between": "hold",
+  "server": "127.0.0.1:25573",
+  "controller_run": "logs/rsl_rl/pi_wbc_g1_student/slurm-5628865-full-range-long-r",
+  "low_level": "nvidia",
+  "execute_frames": 15,
+  "arm_hold": 0.0,
+  "vel_scale": [
+    1.0,
+    1.0,
+    1.0
+  ],
+  "state_shift": null,
+  "approach_recordings": "logs/dataset/val-v1-nvidia",
+  "num_envs": 8,
+  "snap_velocity": false,
+  "policy_seed": 1,
+  "max_s": 60.0,
+  "judge": {
+    "fall_z": 0.45,
+    "fall_up": 0.5,
+    "other_knock": 0.02,
+    "target_knock": 0.03,
+    "lifted_dz": 0.03,
+    "held_dist": 0.12,
+    "settle_s": 4.5,
+    "max_s": 60.0
+  },
+  "render_seed": 0,
+  "episodes": 8,
+  "success": 8,
+  "success_ci95": [
+    0.6755924316585924,
+    1.0
+  ],
+  "labels": {
+    "success": 8
+  },
+  "results": [
+    {
+      "seed": 40000,
+      "instruction": "put the white bottle in the black bin",
+      "label": "success",
+      "time_s": 32.56,
+      "ended_by": "settled",
+      "placed_s": 28.06
+    },
+    {
+      "seed": 40001,
+      "instruction": "drop the blue bottle into the purple bin",
+      "label": "success",
+      "time_s": 42.22,
+      "ended_by": "settled",
+      "placed_s": 37.72
+    },
+    {
+      "seed": 40002,
+      "instruction": "pick the blue bottle up and put it in the black bin",
+      "label": "success",
+      "time_s": 38.26,
+      "ended_by": "settled",
+      "placed_s": 33.76
+    },
+    {
+      "seed": 40003,
+      "instruction": "pick up the red can and drop it in the purple bin",
+      "label": "success",
+      "time_s": 34.5,
+      "ended_by": "settled",
+      "placed_s": 30.0
+    },
+    {
+      "seed": 40004,
+      "instruction": "pick up the blue bottle and drop it in the black bin",
+      "label": "success",
+      "time_s": 36.12,
+      "ended_by": "settled",
+      "placed_s": 31.62
+    },
+    {
+      "seed": 40005,
+      "instruction": "put the green can into the black bin",
+      "label": "success",
+      "time_s": 30.76,
+      "ended_by": "settled",
+      "placed_s": 26.24
+    },
+    {
+      "seed": 40006,
+      "instruction": "put the red can in the black bin",
+      "label": "success",
+      "time_s": 42.54,
+      "ended_by": "settled",
+      "placed_s": 38.04
+    },
+    {
+      "seed": 40007,
+      "instruction": "put the white bottle in the purple bin",
+      "label": "success",
+      "time_s": 31.78,
+      "ended_by": "settled",
+      "placed_s": 27.26
+    }
+  ],
+  "provenance": {
+    "time_utc": "2026-12-22T23:23:17+00:00",
+    "git": {
+      "commit": "bc79cb311c4fb2890dce93424719daad8c6b702c",
+      "dirty": false,
+      "changes": []
+    },
+    "code_recorded_at": "process start",
+    "source": {
+      "sha256": "ce0cf9c714291a05550b93d271294bb576c5853deb79b40a1d744683055c8642",
+      "files": 36
+    },
+    "python": "3.12.3",
+    "platform": "Linux-4.18.0-553.187.1.el8_10.x86_64-x86_64-with-glibc2.39",
+    "host": "agc01",
+    "packages": {
+      "pi-wbc": "0.0.1",
+      "isaaclab": "3.0.0",
+      "isaacsim": null,
+      "newton": "1.6.1",
+      "warp-lang": "1.17.0",
+      "torch": "2.11.0+cu130",
+      "rsl-rl-lib": "5.5.1",
+      "mujoco": "3.12.0",
+      "onnxruntime": "1.31.1",
+      "numpy": "2.5.4"
+    },
+    "torch_cuda": "13.0",
+    "gpus": [
+      {
+        "name": "NVIDIA A40",
+        "driver": "580.196.11",
+        "memory_mib": "46068"
+      }
+    ]
+  }
+}
