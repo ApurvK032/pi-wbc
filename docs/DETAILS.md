@@ -116,12 +116,14 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
   exactly each VLA walks up (D-062, 32 layouts). On all 256 layouts and both training runs of
   each recipe, the models trained through our controller stand within 6 cm of the expert's
   spot in 80% of their episodes and those trained through NVIDIA's in 27%; from 10 cm or more
-  off, 1 of 556 episodes is solved (D-068).
+  off, 1 of 556 episodes is solved (D-068). The hand-over at full size agrees: after the
+  expert's walk-up the models trained through NVIDIA's controller solve 92-96% of the 256
+  layouts and those trained through ours 85-88% (D-069).
 - **Evaluated like a study, not a demo.** Three training seeds per controller configuration
   (the VLA runs of stage 4 are one seed each), development
   seeds for choices and frozen test seeds reported in full for every candidate recipe (one
   problem first seen there led to D-024), 95% Wilson intervals, and result files stamped with
-  their commit, code hash, package versions and GPU. 68 decisions are logged with what each one
+  their commit, code hash, package versions and GPU. 69 decisions are logged with what each one
   cost.
 - **Debugged in the open.** Four problems were found and fixed on the way (slow walking, falls at
   full arm ranges, too short a history, lost turning), each traced to its cause with an
@@ -154,9 +156,9 @@ directions (D-059 to D-061), so the comparison pairs each controller with a VLA 
 through it. The first such pair solves 173 of 256 validation layouts on our controller and 65
 on NVIDIA's, and a second training run of each gives the same gap (67-70% against 25-33%,
 D-068). The difference is in how exactly each VLA walks up to the table: after the expert's
-walk-up both do the reach and the carry (D-062, 32 layouts), and on all 256 layouts the
-models trained through NVIDIA's controller stand in the wrong place three times in four
-(D-068).
+walk-up both do the reach and the carry (92-96% solved through NVIDIA's, 85-88% through ours,
+D-069), and by themselves the models trained through NVIDIA's controller stand in the wrong
+place three times in four (D-068).
 
 **Stack:** Isaac Lab 3.0 on the Newton physics engine (NVIDIA Warp) · rsl_rl (PPO and
 distillation) · PyTorch · ONNX Runtime · MuJoCo 3.12 · Isaac Sim 6.2 (PhysX) · Slurm and

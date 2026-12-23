@@ -78,6 +78,7 @@ items at the [end](#open-items)):
 | [D-066](#d-066-stage-5s-design-is-accepted-2026-12-12) | Stage 5's design is accepted | 2026-12-12 |
 | [D-067](#d-067-evaluations-get-a-sampling-seed-two-passes-and-every-steps-state-the-same-seed-does-not-make-a-run-repeat-2026-12-12) | Evaluations get a sampling seed, two passes and every step's state; the same seed does not make a run repeat | 2026-12-12 |
 | [D-068](#d-068-the-gap-between-the-two-pairs-holds-on-a-second-training-run-and-where-the-robot-stands-explains-it-on-all-256-layouts-2026-12-13) | The gap between the two pairs holds on a second training run, and where the robot stands explains it on all 256 layouts | 2026-12-13 |
+| [D-069](#d-069-given-the-experts-walk-up-the-gap-between-the-two-pairs-is-gone-and-slightly-reversed-on-all-256-layouts-2026-12-23) | Given the expert's walk-up, the gap between the two pairs is gone, and slightly reversed, on all 256 layouts | 2026-12-23 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2251,6 +2252,58 @@ items at the [end](#open-items)):
     and the stance script now records such paths that way itself.
   - Compute: 12 h of an L40S for the trainings, 8 h of A40s for the four evaluations.
   Files: [results/stage5/pairs/](../results/stage5/pairs/).
+
+## D-069: Given the expert's walk-up, the gap between the two pairs is gone, and slightly reversed, on all 256 layouts (2026-12-23)
+
+- **What:** the first test of part C of [STAGE5_DESIGN.md](STAGE5_DESIGN.md): D-062's hand-over
+  at full size. The expert's recorded commands walk the robot to the table; at the first
+  policy call after its arm starts to rise, GR00T takes over (`vla_eval.py
+  --approach-recordings`). Validation layouts 40000-40255, all four models of D-068, each
+  through its own controller, two passes (sampling seeds 1 and 2), the settings of D-068
+  (cluster, 32 robots at a time, code bc79cb3). The comparison
+  ([scripts/vla_handover.py](../scripts/vla_handover.py)) was written before any result was
+  seen.
+
+    | Model | Trained through | Alone, passes 1 and 2 (D-068) | After the expert's walk-up | Gained and lost layouts |
+    |---|---|---:|---:|---:|
+    | run 2 | ours | 177 and 180 | 222 (86.7%, 82.0-90.3%) and 222 (86.7%, 82.0-90.3%) | +66 -21, +64 -22 |
+    | run 6 | ours | 176 and 172 | 225 (87.9%, 83.3-91.3%) and 217 (84.8%, 79.9-88.7%) | +66 -17, +70 -25 |
+    | run 5 | NVIDIA's | 79 and 84 | 241 (94.1%, 90.6-96.4%) and 245 (95.7%, 92.5-97.6%) | +167 -5, +163 -2 |
+    | run 7 | NVIDIA's | 66 and 64 | 236 (92.2%, 88.2-94.9%) and 244 (95.3%, 92.0-97.3%) | +173 -3, +180 -0 |
+
+  - **Every model gains** (each pass: p below 1e-5, sign test on the same layouts): 16 to 19
+    points for the pair on our controller, 63 to 70 for the pair on NVIDIA's.
+  - **The gap is gone and slightly reversed.** Alone, the pair on our controller solves 34 to
+    45 points more. After the walk-up it solves 4 to 11 points *less* in all eight
+    comparisons (p below 0.05 in six; 0.059 and 0.12 in the other two).
+  - **Against the expert on the same layouts** (shared judge: 245 of 256 through ours, 243
+    through NVIDIA's), no difference is shown for the pair on NVIDIA's controller (p = 0.21
+    to 1.0); the pair on ours is 20 to 28 layouts below it (p = 0.002 or less).
+  - **What still fails**, over four passes: 138 of 1,024 episodes for the pair on our
+    controller (64 pushed another object, 34 out of time, 17 dropped, 12 missed the grasp, 11
+    pushed the target away), 58 of 1,024 for the pair on NVIDIA's (20, 23, 3, 7, 5). No
+    episode ended in a fall.
+  - **The reversal is on right-hand layouts.** Where the expert works with its right hand the
+    pair on ours solves 646 of 736 episodes and the pair on NVIDIA's 726; with its left hand
+    both solve 240 of 288.
+- **Why:** D-068 showed that where the robot stands goes with success. That is a correlation:
+  a model that stands badly could also reach badly. Here the walk-up is replaced and nothing
+  else, and the 34 to 45 points disappear. The gap between the pairs is therefore made in the
+  walk-up, and the reach, grasp, carry and placement learned through NVIDIA's controller are
+  not worse. This replaces D-062's 32 layouts as the evidence.
+- **Cost:**
+  - The hand-over fixes the stance, the choice of hand, the heading and the moment the arm
+    first rises, all together. It does not say which of them matters.
+  - It says where the gap arises, not why a model trained through NVIDIA's controller walks
+    up less exactly. That is still open.
+  - Why the pair on our controller does less well than the other after the walk-up is not
+    known. The split by hand was looked at after the results were in: a lead, not a test.
+  - The two passes share layouts, so the pooled counts are not independent samples; each pass
+    alone shows the same. Eight comparisons between pairs, not corrected for their number.
+  - Validation layouts only. The optional second test (the policy's walk-up, then the expert)
+    is not built: the first leaves the walk-up's share clear. The table of failures by phase
+    and layer is still to be made.
+  Files: [results/stage5/handover/](../results/stage5/handover/).
 
 ## Open items
 

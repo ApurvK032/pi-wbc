@@ -21,6 +21,8 @@ GitHub's light and dark themes):
 - stance: where the robot stops at the table and how often it then solves the layout, the
   GR00T models trained through our controller against those through NVIDIA's (D-068).
 - stops: the same stops seen from above, one dot per episode (D-068).
+- handover: layouts solved by GR00T alone, by GR00T after the expert's walk-up, and by the
+  expert, for the pairs on our controller and on NVIDIA's (D-069).
 - progress: GR00T's success from the first try to the test layouts, beside the scripted
   expert (D-054 to D-057).
 
@@ -881,6 +883,52 @@ def stops(t, mode):
 # --- progress -----------------------------------------------------------------------------
 
 
+def handover(t, mode):
+    def rates(folder, runs):
+        paths = [Path("results/stage5") / folder / f"{r}-p{p}.json" for r in runs for p in (1, 2)]
+        return [100 * d["success"] / d["episodes"] for d in map(load_json, paths)]
+
+    judged = load_json(Path("results/stage4/judge/val-v1.json"))["results"]
+    ours = 100 * sum(r["judge"] == "success" for r in judged) / len(judged)
+    nv = load_json(Path("results/stage5/expert/val-nvidia.json"))
+    series = (
+        ("through this project's controller", "after", ("run2-ours", "run6-ours"), ours),
+        ("through NVIDIA's controller", "before", ("run5-nvidia", "run7-nvidia"),
+         100 * nv["judge_success"] / nv["episodes"]),
+    )  # fmt: skip
+    groups = (
+        "GR00T walks\nand does the task",
+        "The expert walks,\nGR00T does the task",
+        "The expert\ndoes everything",
+    )
+    fig, ax = plt.subplots(figsize=(8.4, 4.0), dpi=150)
+    style(ax, t)
+    ax.grid(axis="x", visible=False)
+    w = 0.36
+    for i, (label, key, runs, expert) in enumerate(series):
+        bars = (rates("pairs", runs), rates("handover", runs), [expert])
+        for j, values in enumerate(bars):
+            x = j + (i - 0.5) * (w + 0.03)
+            v = sum(values) / len(values)
+            ax.bar(x, v, w, color=t[key], linewidth=0, label=label if j == 0 else None)
+            if len(values) > 1:
+                spread = [x + (n - 1.5) * 0.05 for n in range(len(values))]
+                ax.scatter(spread, values, s=11, color=t["ink"], linewidth=0, zorder=3)
+            ax.text(x, max(values) + 2.5, f"{v:.0f}%", color=t["ink"], fontsize=10, ha="center")
+    ax.set_xticks(range(len(groups)), groups)
+    ax.tick_params(axis="x", labelsize=9.5)
+    ax.set_ylim(0, 107)
+    ax.set_yticks([0, 25, 50, 75, 100], ["0%", "25%", "50%", "75%", "100%"])
+    ax.set_ylabel("layouts solved", color=t["ink2"], fontsize=9)
+    leg = fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=2, frameon=False,
+                     fontsize=9, bbox_to_anchor=(0.5, 0.0))  # fmt: skip
+    plt.setp(leg.get_texts(), color=t["ink"])
+    fig.patch.set_alpha(0)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.97, bottom=0.24)
+    fig.savefig(OUT / f"handover-{mode}.png", transparent=True)
+    plt.close(fig)
+
+
 def progress(t, mode):
     from pi_wbc.stats import wilson_interval
 
@@ -919,7 +967,7 @@ def progress(t, mode):
 
 
 FIGURES = {f.__name__: f for f in (turning, kicks, ablation, tracking, training, engines, falls,
-                                    stage3, stance, stops, progress)}  # fmt: skip
+                                    stage3, stance, stops, handover, progress)}  # fmt: skip
 
 
 def main() -> None:

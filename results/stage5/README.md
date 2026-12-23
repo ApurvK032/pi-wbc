@@ -95,6 +95,38 @@ Files: [pairs/](pairs/): `<model>-p1.json` and `-p2.json` (the passes) and their
 test of the cluster job (`smoke-run5-nvidia-p*.json`). In the stance files the path of the
 per-step state is cut to its folder name (the cluster's full path holds an account name).
 
+## Part C, first test: the expert's walk-up, then the policy (D-069)
+
+The stance table above is a correlation. This test changes the walk-up and nothing else: the
+expert's recorded commands bring the robot to the table, and GR00T takes over when the arm
+starts to rise. Same 256 layouts, same four models, two passes (cluster, 32 robots at a time,
+code bc79cb3; comparison: [script](../../scripts/vla_handover.py), written before the results
+were seen):
+
+| Model | Trained through | Alone, passes 1 and 2 | After the expert's walk-up | 95% CI |
+|---|---|---:|---:|---|
+| run 2 | ours | 177 and 180 of 256 | **222** and **222** (86.7%, 86.7%) | 82.0-90.3%, 82.0-90.3% |
+| run 6 | ours | 176 and 172 | **225** and **217** (87.9%, 84.8%) | 83.3-91.3%, 79.9-88.7% |
+| run 5 | NVIDIA's | 79 and 84 | **241** and **245** (94.1%, 95.7%) | 90.6-96.4%, 92.5-97.6% |
+| run 7 | NVIDIA's | 66 and 64 | **236** and **244** (92.2%, 95.3%) | 88.2-94.9%, 92.0-97.3% |
+| the expert | - | 245 (ours), 243 (NVIDIA's) | - | 92.5-97.6%, 91.5-97.0% |
+
+- **The gap is made in the walk-up.** Alone, the pair on our controller solves 34 to 45 points
+  more. After the expert's walk-up it solves 4 to 11 points less (eight comparisons, p below
+  0.05 in six).
+- **After a good walk-up, the pair on NVIDIA's controller is not shown to differ from the
+  expert** (p = 0.21 to 1.0). The pair on ours stays 20 to 28 layouts below it.
+- **What is left** is mostly pushing another object or running out of time. No robot fell.
+- **Not answered:** why the models trained through NVIDIA's controller walk up less exactly,
+  and why the pair on ours does less well from the table on. That second difference is all on
+  layouts where the right hand works (646 against 726 of 736 episodes; left hand: 240 of 288
+  for both), a split looked at after the results were in.
+- The hand-over fixes the stance, the hand, the heading and the timing together; it does not
+  separate them.
+
+Files: [handover/](handover/): `<model>-p1.json`, `-p2.json` and their `-stance.json` tables,
+the comparison ([comparison.json](handover/comparison.json)) and the smoke test of the job.
+
 ## The expert through NVIDIA's controller on the validation layouts
 
 The stance tables and the hand-over test need the expert's own episode on every layout a
