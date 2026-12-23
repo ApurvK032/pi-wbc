@@ -22,6 +22,10 @@ So about 1 in 100 normal episodes is over any one limit. For each failed episode
 The same low-level test is applied to solved episodes. If it fires as often there, the
 controller's share of the failures is no more than that base rate.
 
+`checks` in the output were added after the first table was read (D-070): how the split moves
+with other limits, how often each stance is solved, whether the low level left its range
+before or after a dropped target left the hand, and which hand's layouts fail where.
+
     python scripts/failure_table.py --measures results/stage5/failures \\
         --out results/stage5/failures/table.json
 """
@@ -58,7 +62,7 @@ def expert_solved(low: str) -> set[int]:
     return {r["seed"] for r in rows if label(r) == "success"}
 
 
-def limits_of(expert: dict) -> dict:
+def limits_of(expert: dict, percentile: float = PERCENTILE) -> dict:
     solved = expert_solved(expert["low_level"])
     rows = [r for r in expert["episodes"] if r["seed"] in solved]
     out = {"episodes": len(rows), "stance": {}, "low_level": {}}
@@ -69,14 +73,14 @@ def limits_of(expert: dict) -> dict:
             v = np.array([s[axis] for s in mine])
             out["stance"][hand][axis] = {
                 "spot": float(v.mean()),
-                "limit": float(np.percentile(np.abs(v - v.mean()), PERCENTILE)),
+                "limit": float(np.percentile(np.abs(v - v.mean()), percentile)),
             }
     for m in MEASURES:
         own = {}
         for p in PHASES:
             v = [r["low_level"][m][p]["max"] for r in rows if p in r["low_level"][m]]
             if len(v) >= ENOUGH:
-                own[p] = float(np.percentile(v, PERCENTILE))
+                own[p] = float(np.percentile(v, percentile))
         out["low_level"][m] = {p: own.get(p, max(own.values())) for p in PHASES}
         out["low_level"][m]["own_limit"] = list(own)
     return out
@@ -151,6 +155,58 @@ def summary(episodes: list[dict]) -> dict:
     }  # fmt: skip
 
 
+def checks(rows: list[dict], expert: dict) -> dict:
+    """Follow-up checks on one controller's episodes (all models and passes together)."""
+    limits = limits_of(expert)
+    wide = json.loads(json.dumps(limits))  # one stance limit for both controllers
+    for hand in wide["stance"].values():
+        hand["side"]["limit"] = hand["forward"]["limit"] = 0.06
+    others = {"95th percentile": limits_of(expert, 95), "largest": limits_of(expert, 100),
+              "stance within 6 cm": wide}  # fmt: skip
+    keep = ("by_place", "controller", "base_rate_in_solved")
+    out = {"other_limits": {}, "stance": {}, "dropped_in_carry": {}, "failed_by_hand": {}}
+    for name, lim in others.items():
+        s = summary([judge_episode(r, lim) for r in rows])
+        out["other_limits"][name] = {k: s[k] for k in keep}
+
+    raised = [r for r in rows if r["arm_up_s"] is not None]
+    for name, mine in (
+        ("within", [r for r in raised if stance_off(r, limits) is None]),
+        ("over", [r for r in raised if stance_off(r, limits) is not None]),
+    ):
+        out["stance"][name] = share(sum(r["label"] == "success" for r in mine), len(mine))
+
+    drops: collections.Counter = collections.Counter()
+    by_hand: collections.Counter = collections.Counter()
+    hands = {r["seed"]: r["stance"]["hand"] for r in expert["episodes"] if "stance" in r}
+    for r in rows:
+        if r["label"] == "success":
+            continue
+        e = judge_episode(r, limits)
+        by_hand[hands[r["seed"]], e["where"]] += 1
+        if r["label"] == "dropped" and e["where"] == "carry":
+            let_go = r["let_go"]["at_s"]
+            if not e["over"]:
+                drops["never over a limit"] += 1
+            elif any(f["at_s"] <= let_go for f in e["over"]):
+                drops["a peak before it left the hand"] += 1
+            else:
+                drops["every peak after it left the hand"] += 1
+    out["dropped_in_carry"] = dict(drops)
+    out["failed_by_hand"] = {h: {p: by_hand[h, p] for p in PHASES} for h in "LR"}
+    late = [r for r in rows if r["label"] == "knocked_other" and r["last_phase"] == "retract"]
+    if late:
+        out["knocked_while_withdrawing"] = {
+            "episodes": len(late),
+            "by_hand": dict(collections.Counter(r["stance"]["hand"] for r in late)),
+            "median_palm_to_object_m": float(np.median([r["knocked"]["palm_to_it_m"]
+                                                        for r in late])),
+            "median_s_after_placing": float(np.median([r["time_s"] - r["placed_s"]
+                                                       for r in late])),
+        }  # fmt: skip
+    return out
+
+
 def percent(s: dict) -> str:
     if not s["of"]:
         return "none"
@@ -160,13 +216,14 @@ def percent(s: dict) -> str:
 
 def main() -> None:
     args = parser.parse_args()
-    limits, runs = {}, {}
+    limits, runs, experts = {}, {}, {}
     for low in MODELS:
-        limits[low] = limits_of(json.loads((args.measures / f"expert-{low}.json").read_text()))
+        experts[low] = json.loads((args.measures / f"expert-{low}.json").read_text())
+        limits[low] = limits_of(experts[low])
         print(f"[table] limits through {low}: {json.dumps(limits[low])}")
     for low, models in MODELS.items():
         for kind in args.kinds:
-            pooled = []
+            pooled, measured = [], []
             for m in models:
                 for k in args.passes:
                     path = args.measures / f"{kind}-{m}-p{k}.json"
@@ -181,10 +238,12 @@ def main() -> None:
                     rows = [judge_episode(r, limits[low]) for r in d["episodes"]]
                     runs[f"{kind}-{m}-p{k}"] = {"summary": summary(rows), "episodes": rows}
                     pooled += rows
+                    measured += d["episodes"]
             if not pooled:
                 continue
             s = summary(pooled)
-            runs[f"{kind}-{low}-pooled"] = {"summary": s}
+            more = checks(measured, experts[low])
+            runs[f"{kind}-{low}-pooled"] = {"summary": s, "checks": more}
             print(f"\n[table] {kind}, through {low}: {s['failed']} of {s['episodes']} failed; "
                   f"went wrong first in {s['by_place']}")  # fmt: skip
             for t in s["table"]:
@@ -196,6 +255,12 @@ def main() -> None:
                   f"{percent(s['controller']['in_the_walk'])}; solved: "
                   f"{percent(s['base_rate_in_solved']['in_the_walk'])}")  # fmt: skip
             print(f"[table]   measures over in failures: {s['measures_over']}")
+            for name, x in more["other_limits"].items():
+                print(f"[table]   with {name}: {x['by_place']}")
+            for name, x in more["stance"].items():
+                print(f"[table]   stance {name} its limit: solved {percent(x)}")
+            for name in ("dropped_in_carry", "failed_by_hand", "knocked_while_withdrawing"):
+                print(f"[table]   {name}: {more.get(name)}")
     args.out.parent.mkdir(parents=True, exist_ok=True)
     provenance.save_json(args.out, {"percentile": PERCENTILE, "limits": limits, "runs": runs})
 

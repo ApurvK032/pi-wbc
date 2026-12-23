@@ -79,6 +79,7 @@ items at the [end](#open-items)):
 | [D-067](#d-067-evaluations-get-a-sampling-seed-two-passes-and-every-steps-state-the-same-seed-does-not-make-a-run-repeat-2026-12-12) | Evaluations get a sampling seed, two passes and every step's state; the same seed does not make a run repeat | 2026-12-12 |
 | [D-068](#d-068-the-gap-between-the-two-pairs-holds-on-a-second-training-run-and-where-the-robot-stands-explains-it-on-all-256-layouts-2026-12-13) | The gap between the two pairs holds on a second training run, and where the robot stands explains it on all 256 layouts | 2026-12-13 |
 | [D-069](#d-069-given-the-experts-walk-up-the-gap-between-the-two-pairs-is-gone-and-slightly-reversed-on-all-256-layouts-2026-12-23) | Given the expert's walk-up, the gap between the two pairs is gone, and slightly reversed, on all 256 layouts | 2026-12-23 |
+| [D-070](#d-070-most-failures-start-in-gr00ts-walk-to-the-table-no-robot-fell-and-the-controller-mostly-behaves-as-it-does-under-the-expert-2026-12-23) | Most failures start in GR00T's walk to the table; no robot fell, and the controller mostly behaves as it does under the expert | 2026-12-23 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2304,6 +2305,74 @@ items at the [end](#open-items)):
     is not built: the first leaves the walk-up's share clear. The table of failures by phase
     and layer is still to be made.
   Files: [results/stage5/handover/](../results/stage5/handover/).
+
+## D-070: Most failures start in GR00T's walk to the table; no robot fell, and the controller mostly behaves as it does under the expert (2026-12-23)
+
+- **What:** part C's failure table ([STAGE5_DESIGN.md](STAGE5_DESIGN.md), section 5), for all
+  four models of D-068, alone and after the expert's walk-up (D-069): 16 passes over the 256
+  validation layouts, 4,096 episodes, 1,246 of them failed.
+  - **The rule** was written, tested and committed (4a553cd) before any failure was looked at.
+    [scripts/failure_measure.py](../scripts/failure_measure.py) measures every episode and the
+    expert's recordings with the same code; [scripts/failure_table.py](../scripts/failure_table.py)
+    takes the limits from the expert's solved episodes through the same controller (99th
+    percentile) and applies them. An episode went wrong first in the walk if no arm came up or
+    the stance was over the limit (sideways 4.4-4.5 cm through our controller, 6.6-6.8 cm
+    through NVIDIA's); otherwise in the phase it ended in. The controller is named if the robot
+    fell, drifted while told to stand, missed a firm velocity command, or held another lean or
+    height than commanded, by more than the limit; otherwise the VLA is.
+  - **Where failed episodes went wrong first:**
+
+    | | Failed | Walk to the table | Reach and grasp | Carry | Withdrawing the arm |
+    |---|---:|---:|---:|---:|---:|
+    | Alone, our controller | 319 of 1,024 | 225 (71%) | 46 | 27 | 21 |
+    | Alone, NVIDIA's | 731 of 1,024 | 667 (91%) | 56 | 7 | 1 |
+    | After the expert's walk, ours | 138 of 1,024 | 71 | 18 | 19 | 30 |
+    | After the expert's walk, NVIDIA's | 58 of 1,024 | 7 | 35 | 15 | 1 |
+
+  - **The controller's part.** No robot fell. The rule names the controller in 27 of 319 and
+    121 of 731 failures alone, and in 17 of 138 and 22 of 58 after the expert's walk. The same
+    test fires on solved episodes too, so these are upper bounds:
+
+    | Controller over a limit | In failures | In solved episodes |
+    |---|---:|---:|
+    | In the walk, alone, ours | 9 of 225 (4%) | 31 of 705 (4%) |
+    | In the walk, alone, NVIDIA's | 96 of 667 (14%) | 55 of 293 (19%) |
+    | After a good walk, alone, ours | 18 of 94 (19%) | 92 of 705 (13%) |
+    | After a good walk, alone, NVIDIA's | 25 of 64 (39%) | 74 of 293 (25%) |
+    | After a good walk, hand-over, ours | 14 of 67 (21%) | 154 of 886 (17%) |
+    | After a good walk, hand-over, NVIDIA's | 20 of 51 (39%) | 194 of 966 (20%) |
+
+  - **Checks made after the table was read** (`checks` in the output file):
+    - *The limits.* With the 95th percentile or the expert's largest value the walk's share
+      moves between 62% and 80% alone through ours and 90% and 94% through NVIDIA's; with one
+      6 cm stance limit for both it is 54% and 91%.
+    - *Dropped objects.* The rule names the controller for 10 of 13 objects dropped in the
+      carry through ours. In all 10 every peak came after the object had left the hand, so the
+      lean looks like a consequence. After the expert's walk: 7 of 11.
+    - *The reversal of D-069.* It is 80 episodes, all on right-hand layouts (90 failures
+      against 10). 40 of the 80 are stances that were still over the limit when the arm came
+      up. 29 are other objects pushed while the right arm is pulled back, about 2.5 s after the
+      target was placed: 30 such failures through ours, 1 through NVIDIA's.
+- **Why:** this is stage 5's question, which layer fails. The controllers do in failed episodes
+  about what they do in solved ones; what differs is where GR00T sends the robot. Together with
+  D-069, where replacing the walk removes the gap, the walk-up is where work on this system
+  pays most.
+- **Cost:**
+  - "VLA" is the rule's default: it means no low-level measure left the expert's range, not that
+    a wrong command was found. A slower or different controller could still make the VLA's job
+    harder in ways these four measures miss.
+  - Going wrong first in the walk does not always decide the episode. Through ours 167 of 359
+    episodes with a stance over the limit are still solved (within it: 538 of 632); through
+    NVIDIA's 85 of 742 (208 of 272). Through ours the walk's share is therefore the looser
+    figure.
+  - After a good walk through NVIDIA's controller the test fires about twice as often in
+    failures as in solved episodes. Whether that is cause or consequence (a hand that has hit
+    something also tips the robot) is not separated; it is at most 25 of 731 and 20 of 58.
+  - Longer episodes have more chances to go over a limit. The two passes share layouts, so the
+    pooled counts are not independent. The explanation of the reversal was found by looking,
+    not predicted.
+  - The clip of each kind of failure that the design asks for is not made.
+  Files: [results/stage5/failures/](../results/stage5/failures/).
 
 ## Open items
 
