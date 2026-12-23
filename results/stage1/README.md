@@ -1314,3 +1314,25 @@ pooled with 95% intervals:
 
 Raw data: [`physx/`](physx/) (`b2-s{1,2,3}-{newton,isaacsim}-50.json`, `-push1.0`, `-push2.0`);
 tables from `scripts/compare_engines.py`.
+
+## The training clip on the front page
+
+[`training.gif`](training.gif) shows 256 robots of the training task, with its randomization and
+random commands, at three points of the training of the teacher that the seed 1 controller learned
+from. Share of the robots down (pelvis under 0.45 m) 6 s after the start:
+
+| Iteration | 0 | 50 | 75 | 100 | 150 | 200 | 9,998 |
+|---|---:|---:|---:|---:|---:|---:|---:|
+| Down | 100% | 100% | 48% | 27% | 14% | 11% | 0% |
+
+- **Iterations 0 to 200 are a repeat.** The original run saved no checkpoint between 0 and 200, so
+  its first 200 iterations were run again with the same recipe and seed. Training on the GPU does
+  not repeat exactly, so these are not the original's robots. Iteration 9,998 is the teacher itself.
+- **It is not training's own view.** The policy's mean action is used, without exploration noise,
+  and a robot that falls stays down; training resets it at once. The early clips have the
+  curriculum's level 0 (kicks up to 0.5 m/s each way), the last one level 1 (up to 1.5 m/s, wider
+  body and arm motions). One start each: a picture of the training, not a measurement.
+
+Filmed on an A40 (code 8d99af5) with [`training_clip.py`](../../scripts/training_clip.py) and
+[`training_clip.sbatch`](../../msi/jobs/training_clip.sbatch); the share down in every picture:
+[`training_clip/`](training_clip/).

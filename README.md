@@ -26,11 +26,12 @@ succeeds 69.5% of the time.</em></p>
 Everything here is simulation. Nothing has run on a real robot.
 
 <p align="center">
-  <img src="results/stage3/media/herd.gif" alt="64 G1 robots, each at its own table, picking up objects and putting them in bins at the same time" width="800">
+  <img src="results/stage1/training.gif" alt="A crowd of 256 G1 robots at three points of training. Before training all of them fall over within three seconds. After 100 iterations most can stand and about 50 fall. After 9,998 iterations they walk, turn, crouch and move their arms, and none falls" width="800">
 </p>
-<p align="center"><em>64 robots doing the task at once, each with its own table and objects, 2x speed. This is
-how the demonstrations for GR00T are recorded. The controller underneath learned on 4,096 robots at a
-time.</em></p>
+<p align="center"><em>Learning to walk: the same 256 robots before training, after 100 iterations and after
+9,998, the last with kicks of up to 1.5 m/s. Training runs 4,096 at once and picks a fallen robot up
+again; here it stays down. The first two parts are from a short repeat of the start of
+training.</em></p>
 
 ## The finding: a few centimetres decide the task
 
@@ -124,6 +125,11 @@ walking, walking while turning, and walking while the arms move.</em></p>
   <img src="results/stage3/render/head_camera_lift.jpg" alt="Twelve head-camera views of the robot lifting an object, each with different floor, table, wall and light" width="720">
 </p>
 <p align="center"><em>What the head camera sees in 12 demonstrations, just after the object is lifted.</em></p>
+
+<p align="center">
+  <img src="results/stage3/media/herd.gif" alt="64 G1 robots, each at its own table, picking up objects and putting them in bins at the same time" width="720">
+</p>
+<p align="center"><em>Recording them: 64 robots do the task at once, each at its own table, 2x speed.</em></p>
 
 3. **GR00T.** Fine-tuned on 1,000 of those episodes, it sends the same commands the expert sent.
 

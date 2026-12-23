@@ -13,7 +13,7 @@ share of robots down at every frame. `<name>` is the training iteration, e.g. `i
 `gif` (any computer) joins some of those clips, each with its label, into one GIF:
 
     python scripts/training_clip.py gif --frames logs/training_clip --view near \\
-        --clips it00000=2.5 it00100=3 it09998=5 --out results/stage1/training.gif
+        --clips it00000=2.6 it00100=3.4 it09998=6 --out results/stage1/training.gif
 """
 
 import argparse
@@ -171,9 +171,11 @@ def film(argv: list[str]) -> None:
         env.close()
 
 
-def label_of(info: dict) -> str:
+def label_of(info: dict, k: int) -> str:
+    """The training iteration, and how many robots are down in picture `k`."""
     n = info["iteration"]
-    return "Before training" if n == 0 else f"After {n:,} iterations"
+    when = "Before training" if n == 0 else f"After {n:,} iterations"
+    return f"{when}: {round(info['share_down'][k] * info['robots'])} of {info['robots']} down"
 
 
 def gif(argv: list[str]) -> None:
@@ -184,7 +186,8 @@ def gif(argv: list[str]) -> None:
     parser.add_argument("--view", choices=list(VIEWS), default="near")
     parser.add_argument("--clips", nargs="+", required=True, metavar="NAME=SECONDS")
     parser.add_argument("--width", type=int, default=720)
-    parser.add_argument("--colors", type=int, default=96)
+    parser.add_argument("--colors", type=int, default=32)
+    parser.add_argument("--crop-top", type=float, default=0.12, help="share cut off: empty sky")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args(argv)
 
@@ -198,9 +201,10 @@ def gif(argv: list[str]) -> None:
             raise ValueError(f"{name} has {info['frames']} frames, {n} asked for")
         for k in range(n):
             img = Image.open(args.frames / name / f"{args.view}-{k:03d}.jpg").convert("RGB")
+            img = img.crop((0, round(args.crop_top * img.height), img.width, img.height))
             img = img.resize((args.width, round(args.width * img.height / img.width)))
             ImageDraw.Draw(img).text(
-                (args.width * 0.03, args.width * 0.02), label_of(info), font=font, fill="white",
+                (args.width * 0.03, args.width * 0.02), label_of(info, k), font=font, fill="white",
                 stroke_width=3, stroke_fill="black",
             )  # fmt: skip
             pictures.append(img)
