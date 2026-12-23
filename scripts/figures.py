@@ -23,6 +23,8 @@ GitHub's light and dark themes):
 - stops: the same stops seen from above, one dot per episode (D-068).
 - handover: layouts solved by GR00T alone, by GR00T after the expert's walk-up, and by the
   expert, for the pairs on our controller and on NVIDIA's (D-069).
+- failures: where failed episodes went wrong first, GR00T alone and after the expert's
+  walk-up, for the pairs on our controller and on NVIDIA's (D-070).
 - progress: GR00T's success from the first try to the test layouts, beside the scripted
   expert (D-054 to D-057).
 
@@ -929,6 +931,48 @@ def handover(t, mode):
     plt.close(fig)
 
 
+def failures(t, mode):
+    runs = load_json(Path("results/stage5/failures/table.json"))["runs"]
+    rows = (
+        ("GR00T alone,\nNVIDIA's controller", "alone-nvidia-pooled"),
+        ("GR00T alone,\nthis project's controller", "alone-ours-pooled"),
+        ("After the expert's walk,\nthis project's controller", "handover-ours-pooled"),
+        ("After the expert's walk,\nNVIDIA's controller", "handover-nvidia-pooled"),
+    )
+    parts = (
+        ("walk", "walking to the table", t["before"]),
+        ("reach", "reaching and grasping", t["ramp"][5]),
+        ("carry", "carrying to the bin", t["ramp"][3]),
+        ("retract", "pulling the arm back", t["ramp"][1]),
+    )
+    fig, ax = plt.subplots(figsize=(9.0, 3.6), dpi=150)
+    style(ax, t)
+    ax.grid(axis="y", visible=False)
+    for y, (_, key) in enumerate(rows):
+        s = runs[key]["summary"]
+        left = 0.0
+        for place, label, color in parts:
+            v = 100 * s["by_place"][place] / s["episodes"]
+            ax.barh(y, max(v - 0.2, 0), 0.58, left=left, color=color, linewidth=0,
+                    label=label if y == 0 else None)  # fmt: skip
+            left += v
+        ax.text(left + 1, y, f"{left:.0f}% failed", color=t["ink"], fontsize=9.5, va="center")
+    ax.set_yticks(range(len(rows)), [name for name, _ in rows])
+    ax.tick_params(axis="y", labelsize=9)
+    ax.invert_yaxis()
+    ax.set_xlim(0, 85)
+    ax.set_xticks([0, 25, 50, 75], ["0%", "25%", "50%", "75%"])
+    ax.set_xlabel("share of all episodes that failed, by where they first went wrong",
+                  color=t["ink2"], fontsize=9)  # fmt: skip
+    leg = fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=4, frameon=False,
+                     fontsize=9, bbox_to_anchor=(0.5, 0.0))  # fmt: skip
+    plt.setp(leg.get_texts(), color=t["ink"])
+    fig.patch.set_alpha(0)
+    fig.subplots_adjust(left=0.24, right=0.98, top=0.98, bottom=0.27)
+    fig.savefig(OUT / f"failures-{mode}.png", transparent=True)
+    plt.close(fig)
+
+
 def progress(t, mode):
     from pi_wbc.stats import wilson_interval
 
@@ -967,7 +1011,8 @@ def progress(t, mode):
 
 
 FIGURES = {f.__name__: f for f in (turning, kicks, ablation, tracking, training, engines, falls,
-                                    stage3, stance, stops, handover, progress)}  # fmt: skip
+                                    stage3, stance, stops, handover, failures,
+                                    progress)}  # fmt: skip
 
 
 def main() -> None:

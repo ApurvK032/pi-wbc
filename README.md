@@ -63,15 +63,6 @@ Seen from above, one dot per episode, this is where GR00T stops when it walks by
 side. 991 episodes on the left and 1,014 on the right, of which 32 failed ones lie outside the
 picture.</em></p>
 
-The same episodes, counted by distance:
-
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/figures/stance-dark.png">
-  <img src="results/figures/stance-light.png" alt="Left: the share of episodes by sideways stopping distance; models trained through our controller stop within 6 cm in 80% of episodes, those through NVIDIA's in 27%. Right: success by the same distance; it falls from 80-87% within 3 cm to almost zero beyond 10 cm for both" width="820">
-</picture>
-</p>
-
 - **From the right spot, both work.** Within 6 cm they solve 81% and 72% of episodes. From 10 cm
   or more, they solve 5 of 617.
 - **They stop in different places.** The models trained through my controller stop within 6 cm in
@@ -87,6 +78,20 @@ The same episodes, counted by distance:
 </p>
 <p align="center"><em>What the failure looks like: asked for the blue bottle, the robot stops too far to
 one side and its hand comes down on the yellow can.</em></p>
+
+**So which layer fails?** I measured every failed episode against what is normal under the
+scripted expert. Most went wrong first in GR00T's walk to the table: 71% through my controller,
+91% through NVIDIA's. No robot fell, and in that walk both controllers leave their normal range no
+more often in failures than in successes.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/figures/failures-dark.png">
+  <img src="results/figures/failures-light.png" alt="Share of episodes that failed, by where they first went wrong. GR00T alone through NVIDIA's controller: 71% failed, nearly all in the walk. Alone through this project's controller: 31%, mostly in the walk. After the expert's walk: 13% through this project's and 6% through NVIDIA's" width="820">
+</picture>
+</p>
+<p align="center"><em>1,024 episodes per bar. The rule was fixed from the expert's runs before any failure was
+looked at.</em></p>
 
 Why the models trained through NVIDIA's controller walk up less exactly is still open. The evidence is in
 [stage 4](results/stage4/README.md) and [stage 5](results/stage5/README.md).
@@ -166,7 +171,7 @@ More numbers, plots, ablations and mistakes: **[the project in detail](docs/DETA
 - Success rates come with 95% intervals. Controller results use three training seeds.
 - An audit of the MuJoCo test bench found eight faults. They were fixed and every published
   bench number was rerun, including one that got worse.
-- [69 decisions](docs/DECISIONS.md) are logged with their reasons and costs, failed ideas included.
+- [70 decisions](docs/DECISIONS.md) are logged with their reasons and costs, failed ideas included.
 
 ## Limits
 

@@ -79,6 +79,13 @@ table):
 | run 5, through NVIDIA's | 147 of 504 | 111 (76%) | 52 of 96 | 0 of 261 | 10.5 and 10.8 cm |
 | run 7, through NVIDIA's | 122 of 510 | 83 (68%) | 46 of 93 | 1 of 295 | 12.4 and 11.3 cm |
 
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/stance-dark.png">
+  <img src="../figures/stance-light.png" alt="Left: the share of episodes by sideways stopping distance; models trained through our controller stop within 6 cm in 80% of episodes, those through NVIDIA's in 27%. Right: success by the same distance; it falls from 80-87% within 3 cm to almost zero beyond 10 cm for both" width="820">
+</picture>
+</p>
+
 - **D-062's finding holds at full size and for both training runs.** The models trained
   through our controller stand within 6 cm of the spot in 80% of their episodes; those
   trained through NVIDIA's in 27%. From a stance 10 cm or more off, 1 of 556 episodes is
@@ -126,6 +133,38 @@ were seen):
 
 Files: [handover/](handover/): `<model>-p1.json`, `-p2.json` and their `-stance.json` tables,
 the comparison ([comparison.json](handover/comparison.json)) and the smoke test of the job.
+
+## Part C, the failure table: where it went wrong first, and in which layer (D-070)
+
+All 16 passes above (four models, alone and after the expert's walk-up): 4,096 episodes, 1,246
+failed. The limits come only from the expert's solved episodes through the same controller, and
+the rule was committed before any failure was looked at
+([measuring](../../scripts/failure_measure.py), [table](../../scripts/failure_table.py)):
+
+| | Failed | Walk to the table | Reach and grasp | Carry | Withdrawing the arm |
+|---|---:|---:|---:|---:|---:|
+| Alone, our controller | 319 of 1,024 | **225** (71%) | 46 | 27 | 21 |
+| Alone, NVIDIA's | 731 of 1,024 | **667** (91%) | 56 | 7 | 1 |
+| After the expert's walk, ours | 138 of 1,024 | 71 | 18 | 19 | 30 |
+| After the expert's walk, NVIDIA's | 58 of 1,024 | 7 | 35 | 15 | 1 |
+
+- **The walk is where most failures start**: no arm raised, or a stance outside the range the
+  expert's own stances have.
+- **The controller is rarely the cause.** No robot fell. A controller measure (drift while told
+  to stand, a missed velocity command, lean, height) is outside the expert's range in 27 of 319
+  and 121 of 731 failures, about as often as in solved episodes (in the walk: 4% against 4%, and
+  14% against 19%). The one place it is clearly more frequent is after a good walk through
+  NVIDIA's controller (39% against 20-25%), at most 45 episodes, cause or consequence.
+- **Why the pair on our controller does less well after the expert's walk** (found by looking,
+  not predicted): 80 more failures, all on layouts for the right hand. 40 are stances still off
+  when the arm comes up; 29 are other objects pushed while the right arm is pulled back, 2.5 s
+  after the target was placed (30 against 1).
+- **How firm this is:** other limits move the walk's share between 54% and 80% through ours and
+  90% and 94% through NVIDIA's. Through ours 47% of the episodes with an off stance are solved
+  all the same (NVIDIA's: 11%). "VLA" is the rule's default, not proof of a wrong command.
+
+Files: [failures/](failures/): one file of measures per pass and for the expert through each
+controller, and the table with its limits and checks ([table.json](failures/table.json)).
 
 ## The expert through NVIDIA's controller on the validation layouts
 
