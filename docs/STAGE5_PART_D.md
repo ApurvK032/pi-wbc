@@ -62,6 +62,15 @@ condition the level whose success, averaged over the two controllers, is closest
 Averaging keeps the choice from favouring ours. If even the hardest level leaves more than 85%,
 harder ones are tried on these layouts. The levels are committed before step 2.
 
+*Second round (D-072).* The first round left two gaps: the mildest kick already cost nearly
+everything (14% left) and the heaviest objects nothing (96%). Added on the same layouts, before
+anything else runs: kicks of 0.2, 0.3 and 0.4 m/s, friction 0.15, a delay of 50 ms, masses x6 and
+x8. The same rule then chooses among all levels, and there is no third round: a condition whose
+hardest level still leaves more than 85% keeps that level. The six controllers
+of the ablation recipe are also run here in normal conditions, because one of them solved only 3 of
+8 layouts. If neither three (all randomization on, or none) averages at least 50%, that recipe
+can't do this task, and the fair pair is run in step 2 in normal conditions only.
+
 **Step 2: the expert's grid.** The 256 validation layouts, ten controllers, normal conditions and
 the four chosen ones: 50 runs. This answers question 1.
 

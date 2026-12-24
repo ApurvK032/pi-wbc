@@ -1,4 +1,4 @@
-"""Choose how hard part D's conditions are, from the development layouts (D-071).
+"""Choose how hard part D's conditions are, from the development layouts (D-071, D-072).
 
     python scripts/condition_levels.py --results <folder> --out <levels.json>
 
@@ -9,7 +9,9 @@ fixed before any of them was run:
 - the level kept is the one whose success (shared judge), averaged over the two controllers, is
   closest to 70%; of two equally close, the milder;
 - if even the hardest level leaves more than 85%, the condition is marked "too mild": harder
-  levels are tried on these layouts before anything runs on the validation layouts;
+  levels are tried on these layouts before anything runs on the validation layouts. The second
+  round (D-072: kicks of 0.2-0.4, floor 0.15, delay 50, mass 6 and 8) is the last: a condition
+  still too mild then keeps its hardest level;
 - a condition tests the grip, not the controller, if at the kept level more than half of the
   failures added to the normal condition's are missed grasps and drops, through both controllers.
 """
@@ -24,10 +26,10 @@ from pi_wbc import provenance
 
 CONTROLLERS = ("ours-s1", "nvidia")
 LEVELS = {  # mild to hard
-    "kick": ("kick-0.5", "kick-1.0", "kick-1.5"),
-    "floor": ("floor-0.4", "floor-0.2", "floor-0.1"),
-    "delay": ("delay-20", "delay-40", "delay-60"),
-    "mass": ("mass-2", "mass-3", "mass-4"),
+    "kick": ("kick-0.2", "kick-0.3", "kick-0.4", "kick-0.5", "kick-1.0", "kick-1.5"),
+    "floor": ("floor-0.4", "floor-0.2", "floor-0.15", "floor-0.1"),
+    "delay": ("delay-20", "delay-40", "delay-50", "delay-60"),
+    "mass": ("mass-2", "mass-3", "mass-4", "mass-6", "mass-8"),
 }
 TARGET, TOO_MILD = 0.70, 0.85
 GRIP = ("missed_grasp", "dropped")
@@ -67,11 +69,13 @@ def choose(runs) -> dict:
     out = {}
     for kind, levels in LEVELS.items():
         rates = {name: rate(runs, name) for name in levels}
+        too_mild = rates[levels[-1]] > TOO_MILD
         kept = min(levels, key=lambda name: round(abs(rates[name] - TARGET), 9))
+        kept = levels[-1] if too_mild else kept
         shares = {c: grip_share(runs, c, kept) for c in CONTROLLERS}
         out[kind] = {
             "level": kept, "mean_success": rates,
-            "too_mild": rates[levels[-1]] > TOO_MILD,
+            "too_mild": too_mild,
             "grip_share_of_added_failures": shares,
             "tests_the_grip": all(s is not None and s > 0.5 for s in shares.values()),
         }  # fmt: skip
@@ -96,7 +100,7 @@ def main() -> None:
         print(f"| {name} | {' | '.join(cells)} | {rate(runs, name):.0%} | {falls} | {why} |")
     chosen = choose(runs)
     for kind, c in chosen.items():
-        notes = ["too mild: try harder levels"] if c["too_mild"] else []
+        notes = ["too mild even at its hardest level"] if c["too_mild"] else []
         notes += ["tests the grip: stops here"] if c["tests_the_grip"] else []
         print(f"{kind}: {c['level']} ({c['mean_success'][c['level']]:.0%})"
               + (f"  [{'; '.join(notes)}]" if notes else ""))  # fmt: skip

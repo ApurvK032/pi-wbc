@@ -132,20 +132,20 @@ def test_levels(tmp_path: Path) -> None:
             return {"knocked_other": 4}
         kind = name.split("-")[0]
         rank = levels.LEVELS[kind].index(name)
-        if kind == "kick":  # ours 90/75/50%, NVIDIA's lower: the middle level is nearest 70%
-            return {"fell": [10, 24, 48][rank] + (8 if c == "nvidia" else 0)}
+        if kind == "kick":  # ours 90/75/50/..%, NVIDIA's lower: the second is nearest 70%
+            return {"fell": [10, 24, 48, 60, 70, 80][rank] + (8 if c == "nvidia" else 0)}
         if kind == "floor":  # hardly matters
-            return {"knocked_other": 4 + rank}
+            return {"knocked_other": [4, 5, 9, 6][rank]}  # the hardest is not the lowest
         if kind == "mass":  # drops, through both
-            return {"knocked_other": 4, "dropped": [2, 12, 30][rank]}
-        return {"knocked_other": [6, 30, 90][rank], "dropped": 2 if c == "nvidia" else 0}
+            return {"knocked_other": 4, "dropped": [2, 4, 8, 12, 30][rank]}
+        return {"knocked_other": [6, 30, 60, 90][rank], "dropped": 2 if c == "nvidia" else 0}
 
     write_runs(tmp_path, labels)
     got = levels.choose(levels.load(tmp_path))
-    assert got["kick"]["level"] == "kick-1.0" and not got["kick"]["tests_the_grip"]
+    assert got["kick"]["level"] == "kick-0.3" and not got["kick"]["tests_the_grip"]
     assert got["floor"]["level"] == "floor-0.1" and got["floor"]["too_mild"]
     assert got["delay"]["level"] == "delay-40" and not got["delay"]["too_mild"]
-    assert got["mass"]["level"] == "mass-4" and got["mass"]["tests_the_grip"]
+    assert got["mass"]["level"] == "mass-8" and got["mass"]["tests_the_grip"]
 
 
 def test_levels_refuse_a_file_from_another_condition(tmp_path: Path) -> None:

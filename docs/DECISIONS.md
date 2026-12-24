@@ -81,6 +81,7 @@ items at the [end](#open-items)):
 | [D-069](#d-069-given-the-experts-walk-up-the-gap-between-the-two-pairs-is-gone-and-slightly-reversed-on-all-256-layouts-2026-12-23) | Given the expert's walk-up, the gap between the two pairs is gone, and slightly reversed, on all 256 layouts | 2026-12-23 |
 | [D-070](#d-070-most-failures-start-in-gr00ts-walk-to-the-table-no-robot-fell-and-the-controller-mostly-behaves-as-it-does-under-the-expert-2026-12-23) | Most failures start in GR00T's walk to the table; no robot fell, and the controller mostly behaves as it does under the expert | 2026-12-23 |
 | [D-071](#d-071-part-ds-plan-is-accepted-with-a-fair-partner-for-the-controller-without-randomization-2026-12-23) | Part D's plan is accepted, with a fair partner for the controller without randomization | 2026-12-23 |
+| [D-072](#d-072-a-second-round-of-part-ds-levels-and-a-pilot-of-the-fair-pair-2026-12-23) | A second round of part D's levels, and a pilot of the fair pair | 2026-12-23 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2404,6 +2405,36 @@ items at the [end](#open-items)):
 - **Cost:** about 19-23 h of a GPU. Without randomization the ablation's teachers reached the full
   command ranges, with it 0.80 to 0.85 of them, so that pair still differs in more than one way. A
   controller that is slower gets more kicks per episode.
+
+## D-072: A second round of part D's levels, and a pilot of the fair pair (2026-12-23)
+
+- **What:** before step 2, seven more levels run on development layouts 50000-50095 through our
+  final controller (seed 1) and NVIDIA's: kicks of 0.2, 0.3 and 0.4 m/s, friction 0.15, a delay of
+  50 ms, object masses x6 and x8. D-071's rule then chooses among all levels, and there is no third
+  round: a condition whose hardest level still leaves more than 85% keeps that level. The six controllers of the ablation recipe run on the
+  same layouts in normal conditions. If neither three averages at least 50%, the fair pair is run in
+  step 2 in normal conditions only.
+- **Why:** the first round, success of the expert on 96 layouts (shared judge):
+
+  | Condition | Ours, final (seed 1) | NVIDIA's | Mean |
+  |---|---:|---:|---:|
+  | normal | 90 | 95 | 96% |
+  | kick 0.5 / 1.0 / 1.5 m/s | 18 / 0 / 0 | 9 / 0 / 0 | 14 / 0 / 0% |
+  | friction 0.4 / 0.2 / 0.1 | 90 / 92 / 80 | 95 / 80 / 0 | 96 / 90 / 42% |
+  | delay 20 / 40 / 60 ms | 90 / 88 / 55 | 94 / 83 / 6 | 96 / 89 / 32% |
+  | mass x2 / x3 / x4 | 91 / 93 / 90 | 96 / 95 / 95 | 97 / 98 / 96% |
+
+  No kick level is usable, and D-071 only foresaw levels that are too mild. For friction and delay
+  the rule would keep 0.2 and 40 ms, near the top, where controllers can hardly differ; one level
+  in between is tried for each. Kicks rarely made a robot fall (at 0.5 m/s none did): the task
+  failed by pushed objects, missed grasps and running out of time.
+- **Checks passed:** each condition was read back in the running simulation. In normal conditions on
+  the 256 validation layouts the changed code gives 243 through ours (245 before) and 249 through
+  NVIDIA's (243 before). A controller trained without randomization (seed 2) loads, but solved 3 of
+  8 layouts in normal conditions, with 2 falls: too few to judge, hence the pilot.
+- **Cost:** 20 runs, about 2 h of a GPU. The friction and delay levels were added after seeing the
+  first round, which D-071's rule did not ask for. The choice still uses only our final controller
+  and NVIDIA's, never the fair pair, so it can't favour an answer to question 1.
 
 ## Open items
 
