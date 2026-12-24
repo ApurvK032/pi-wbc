@@ -1,5 +1,5 @@
 #!/bin/bash
-# Stage 5, part D, step 2 (docs/STAGE5_PART_D.md, D-071 to D-073): the scripted expert on the 256
+# Stage 5, part D, step 2 (docs/STAGE5_PART_D.md, D-071 to D-074): the scripted expert on the 256
 # validation layouts in normal conditions and the four chosen harder ones.
 #
 # Submit from the repository root; account and partition stay on the command line so they
@@ -10,6 +10,7 @@
 #
 #   ours-s1 ours-s2 ours-s3   our final controller, training seeds 1-3: five conditions
 #   nvidia                    NVIDIA's: five conditions
+#   plain-s1 .. plain-s3      our final recipe without randomization: five conditions (D-074)
 #   full-s1 .. full-s3        stage 1's ablation recipe, all randomization: normal only (D-073)
 #   none-s1 .. none-s3        the same recipe without randomization: normal only (D-073)
 #
@@ -40,6 +41,7 @@ folder() { # a controller's run folder (NVIDIA's runs still read our seed 1's co
         ours-s1 | nvidia) echo "${STUDENTS}/slurm-5628865-full-range-long-r" ;;
         ours-s2) echo "${STUDENTS}/slurm-5571880-full-range-long" ;;
         ours-s3) echo "${STUDENTS}/slurm-5538135-full-range-long" ;;
+        plain-s[123]) echo "${STUDENTS}/final-plain-${1#plain-}-student" ;;
         full-s[123]) echo "${STUDENTS}/pc-ts-full-student-ramp-${1#full-}-1000it" ;;
         none-s1) echo "${STUDENTS}/pc-abl-none-student-ramp-s1-1000it" ;;
         none-s2) echo "${STUDENTS}/slurm-5335806-abl-none" ;;

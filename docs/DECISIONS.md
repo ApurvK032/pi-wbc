@@ -83,6 +83,7 @@ items at the [end](#open-items)):
 | [D-071](#d-071-part-ds-plan-is-accepted-with-a-fair-partner-for-the-controller-without-randomization-2026-12-23) | Part D's plan is accepted, with a fair partner for the controller without randomization | 2026-12-23 |
 | [D-072](#d-072-a-second-round-of-part-ds-levels-and-a-pilot-of-the-fair-pair-2026-12-23) | A second round of part D's levels, and a pilot of the fair pair | 2026-12-23 |
 | [D-073](#d-073-part-ds-levels-and-the-ablation-recipe-drops-out-of-the-harder-conditions-2026-12-23) | Part D's levels, and the ablation recipe drops out of the harder conditions | 2026-12-23 |
+| [D-074](#d-074-train-the-final-recipe-without-randomization-as-part-ds-fair-pair-2026-12-23) | Train the final recipe without randomization, as part D's fair pair | 2026-12-23 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2474,6 +2475,35 @@ items at the [end](#open-items)):
 - **Cost:** kicks and friction were kept at 88% and 90%, where there is less room for a difference
   than at 70%. On friction 0.15 and 0.1 the two controllers are far apart (91 against 1, 80 against
   0 of 96); this is one training seed on development layouts, to be reported as such.
+
+## D-074: Train the final recipe without randomization, as part D's fair pair (2026-12-23)
+
+- **What:** the final controller's recipe (D-022, D-024, D-026, D-028) is trained again with all six
+  randomization groups off, training seeds 1, 2 and 3
+  ([final_recipe_plain.sbatch](../msi/jobs/final_recipe_plain.sbatch)). Each controller is the
+  partner of the final controller of the same seed. All three run on the 256 validation layouts in
+  normal conditions and the four harder ones of D-073.
+- **Rules, fixed before any training:**
+  - D-071's rule for a claim stays: only where all three randomized seeds beat their partners in
+    that condition, by the shared judge's success.
+  - All three seeds run in all five conditions, whatever they do in normal conditions, and no seed
+    is replaced. Each uses its last checkpoint.
+  - If the randomized three also beat their partners in normal conditions, a lead in a harder
+    condition is not called robustness by itself: each controller's loss against its own normal
+    result is reported beside it.
+- **Why:** question 1 of part D has no other answer. The ablation recipe can't do the task (D-073),
+  and NVIDIA's controller differs from ours in far more than randomization. This pair is also
+  cleaner than the ablation's: both teachers train 7000 iterations at the full command ranges, where
+  the ablation's stopped at 0.80-0.85 with randomization and 1.0 without.
+- **How sameness is checked:** just after each stage starts, the job compares the settings Isaac Lab
+  saved with the final controller's of the same seed and stops if anything but the randomization
+  differs ([compare_params.py](../scripts/compare_params.py)).
+- **What still differs:** in the first 3000 iterations the curriculum sets the level, so without
+  randomization it is likely to rise sooner. The final seeds 1 and 2 began on the workstation, and
+  seed 1's teacher was resumed after a crash. The levels of D-073 were chosen with the final seed 1,
+  one of the six controllers compared, on other layouts.
+- **Cost:** about 10 h on an L40S for the three seeds (3 h 10 min each), then 15 runs of the expert,
+  about 3 h.
 
 ## Open items
 

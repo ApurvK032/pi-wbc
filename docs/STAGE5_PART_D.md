@@ -77,7 +77,8 @@ the four chosen ones: 50 runs. This answers question 1.
 *After step 1 (D-073).* The levels are kicks of 0.2 m/s, friction 0.2, a delay of 50 ms and masses x6.
 The ablation recipe's controllers averaged 48% (all randomization on) and 29% (none) in normal
 conditions, both under 50%, so those six run in normal conditions only: 26 runs. Question 1 then
-needs another pair, the final recipe trained with and without randomization.
+needs another pair: the final recipe trained with and without randomization (D-074). It takes the
+fair pair's place in section 3 and in the rules of section 6, and adds about 13 h of GPU time.
 
 **Step 3: GR00T.** The two conditions that cost the expert most in step 2 (averaged over our final
 seed 1 and NVIDIA's). All four models of D-068, each through its own controller, one pass: 8 runs.
