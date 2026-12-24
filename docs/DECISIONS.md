@@ -82,6 +82,7 @@ items at the [end](#open-items)):
 | [D-070](#d-070-most-failures-start-in-gr00ts-walk-to-the-table-no-robot-fell-and-the-controller-mostly-behaves-as-it-does-under-the-expert-2026-12-23) | Most failures start in GR00T's walk to the table; no robot fell, and the controller mostly behaves as it does under the expert | 2026-12-23 |
 | [D-071](#d-071-part-ds-plan-is-accepted-with-a-fair-partner-for-the-controller-without-randomization-2026-12-23) | Part D's plan is accepted, with a fair partner for the controller without randomization | 2026-12-23 |
 | [D-072](#d-072-a-second-round-of-part-ds-levels-and-a-pilot-of-the-fair-pair-2026-12-23) | A second round of part D's levels, and a pilot of the fair pair | 2026-12-23 |
+| [D-073](#d-073-part-ds-levels-and-the-ablation-recipe-drops-out-of-the-harder-conditions-2026-12-23) | Part D's levels, and the ablation recipe drops out of the harder conditions | 2026-12-23 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2435,6 +2436,44 @@ items at the [end](#open-items)):
 - **Cost:** 20 runs, about 2 h of a GPU. The friction and delay levels were added after seeing the
   first round, which D-071's rule did not ask for. The choice still uses only our final controller
   and NVIDIA's, never the fair pair, so it can't favour an answer to question 1.
+
+## D-073: Part D's levels, and the ablation recipe drops out of the harder conditions (2026-12-23)
+
+- **What:** the main test runs in kicks of 0.2 m/s, friction 0.2 under the feet, a delay of 50 ms and
+  object masses x6. The six controllers of the ablation recipe run in normal conditions only. That
+  leaves 26 runs instead of 50: our final controller (three training seeds) and NVIDIA's in five
+  conditions, the six others in one.
+- **Levels:** success of the expert on the 96 development layouts (shared judge). The rule of D-071
+  keeps the level whose mean is closest to 70%:
+
+  | Condition | Ours, final (seed 1) | NVIDIA's | Mean | |
+  |---|---:|---:|---:|---|
+  | kick 0.2 / 0.3 / 0.4 m/s | 83 / 51 / 30 | 85 / 33 / 29 | 88 / 44 / 31% | 0.2 kept |
+  | friction 0.2 / 0.15 / 0.1 | 92 / 91 / 80 | 80 / 1 / 0 | 90 / 48 / 42% | 0.2 kept |
+  | delay 40 / 50 / 60 ms | 88 / 80 / 55 | 83 / 57 / 6 | 89 / 71 / 32% | 50 kept |
+  | mass x4 / x6 / x8 | 90 / 67 / 40 | 95 / 71 / 42 | 96 / 72 / 43% | x6 kept |
+
+  Heavier objects go on: missed grasps and drops are 70% of the failures added through ours, but 38%
+  through NVIDIA's, and the rule for "tests the grip" asks for over half through both.
+- **The pilot:** success of the ablation recipe's controllers on the same layouts in normal
+  conditions, training seeds 1 / 2 / 3:
+
+  | | Solved, of 96 | Mean |
+  |---|---:|---:|
+  | all randomization on | 76 / 1 / 61 | 48% |
+  | no randomization | 42 / 39 / 3 | 29% |
+
+  Neither reaches the 50% of D-072, so that recipe is judged unable to do this task. It is a near
+  miss for the first row, and the rule is kept because it was fixed before the runs. Each row has one
+  training seed that solves almost nothing, so a difference between the rows would mostly show which
+  seeds failed.
+- **Consequence:** question 1 can't be answered with these controllers. The main test still compares
+  our final controller with NVIDIA's, but those differ in far more than randomization. A pair that
+  could answer it is the final recipe (D-022, D-024, D-026, D-028) trained again without
+  randomization; whether to train it is open.
+- **Cost:** kicks and friction were kept at 88% and 90%, where there is less room for a difference
+  than at 70%. On friction 0.15 and 0.1 the two controllers are far apart (91 against 1, 80 against
+  0 of 96); this is one training seed on development layouts, to be reported as such.
 
 ## Open items
 
