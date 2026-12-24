@@ -80,6 +80,10 @@ conditions, both under 50%, so those six run in normal conditions only: 26 runs.
 needs another pair: the final recipe trained with and without randomization (D-074). It takes the
 fair pair's place in section 3 and in the rules of section 6, and adds about 13 h of GPU time.
 
+*After the first main test (D-075).* Our training seed 3 got stuck on the last small turn at the
+table. A larger smallest turn command (0.3 rad/s instead of 0.15) is tried on the development
+layouts; if it passes D-075's rule, this step is run again with it for every controller.
+
 **Step 3: GR00T.** The two conditions that cost the expert most in step 2 (averaged over our final
 seed 1 and NVIDIA's). All four models of D-068, each through its own controller, one pass: 8 runs.
 The normal-condition passes exist already.

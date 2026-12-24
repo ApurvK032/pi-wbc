@@ -84,6 +84,7 @@ items at the [end](#open-items)):
 | [D-072](#d-072-a-second-round-of-part-ds-levels-and-a-pilot-of-the-fair-pair-2026-12-23) | A second round of part D's levels, and a pilot of the fair pair | 2026-12-23 |
 | [D-073](#d-073-part-ds-levels-and-the-ablation-recipe-drops-out-of-the-harder-conditions-2026-12-23) | Part D's levels, and the ablation recipe drops out of the harder conditions | 2026-12-23 |
 | [D-074](#d-074-train-the-final-recipe-without-randomization-as-part-ds-fair-pair-2026-12-23) | Train the final recipe without randomization, as part D's fair pair | 2026-12-23 |
+| [D-075](#d-075-the-main-tests-first-results-and-a-test-of-a-larger-smallest-turn-2026-12-24) | The main test's first results, and a test of a larger smallest turn | 2026-12-24 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2504,6 +2505,57 @@ items at the [end](#open-items)):
   one of the six controllers compared, on other layouts.
 - **Cost:** about 10 h on an L40S for the three seeds (3 h 10 min each), then 15 runs of the expert,
   about 3 h.
+
+## D-075: The main test's first results, and a test of a larger smallest turn (2026-12-24)
+
+- **What:** the scripted expert's smallest turn command, 0.15 rad/s, is tried at 0.3 on the 96
+  development layouts, because our controller of training seed 3 mostly fails the task at 0.15. The
+  rule below says whether the main test is run again with it.
+- **The main test at 0.15 rad/s** (jobs 11065767 and 11065768; solved of the 256 validation layouts,
+  shared judge). These results stay on record whatever the test shows.
+
+  | | Normal | Kicks 0.2 m/s | Friction 0.2 | Delay 50 ms | Masses x6 |
+  |---|---:|---:|---:|---:|---:|
+  | Ours, final, seed 1 | 243 | 204 | 243 | 205 | 188 |
+  | Ours, final, seed 2 | 222 | 209 | 235 | 195 | 187 |
+  | Ours, final, seed 3 | 56 | 68 | 28 | 193 | 37 |
+  | NVIDIA's | 249 | 219 | 205 | 142 | 183 |
+
+  Seeds 1 and 2 beat NVIDIA's on the slippery floor (+15 and +12 points) and with the delay (+25 and
+  +21; exact paired tests, all p < 0.001). With kicks and heavier objects no difference is shown. In
+  normal conditions seed 2 is 11 points behind (p < 0.001). The ablation recipe's controllers solve
+  197 / 2 / 171 with all randomization and 97 / 116 / 5 with none, as in the pilot (D-073).
+- **Why seed 3 fails:** it times out on the last small steps at the table, leaning (`align_obj`): 189
+  times in normal conditions, 167 with kicks, 228 on the slippery floor, 194 with heavier objects
+  and never with the delay. The same steps were repeated in MuJoCo with the exported controllers (a
+  one-off script, not in the repository; 48 trials each). Leaning, seed 3 does not turn right when
+  asked for 0.15 rad/s, so it stays about 0.11 rad off, outside the expert's 0.05:
+
+  | Reached the stance, leaning | 0.15 rad/s | 0.3 rad/s |
+  |---|---:|---:|
+  | seed 3 | 22 of 48 | 48 of 48 |
+  | seed 3, 50 ms delay | 48 of 48 | 48 of 48 |
+  | seeds 1 and 2 | 48 of 48 | 48 of 48 |
+
+  Stage 1's tests had no small turn while leaning, so they could not show this. Isaac Lab's files
+  don't hold the heading, so there only the phase is confirmed.
+- **Why change the expert:** 0.15 rad/s is inside what the controller was trained on, so the fault is
+  seed 3's and is reported as such. But a robot that waits in front of the table says nothing about
+  kicks or friction, and with seed 3 stuck D-074's rule (all three seeds) could hardly support a
+  claim, whatever randomization does.
+- **The test** ([small_turn.sbatch](../msi/jobs/small_turn.sbatch)): normal conditions and the 50 ms
+  delay, where a faster turn is most likely to overshoot; our three seeds and NVIDIA's.
+- **The rule, fixed before any run** ([small_turn.py](../scripts/small_turn.py)). 0.3 rad/s passes if
+  - seed 3 solves at least 72 of 96 (75%) in normal conditions, and
+  - no controller loses more than 5 layouts in normal conditions or 10 with the delay, where results
+    vary more.
+- **If it passes:** the main test is run again at 0.3 rad/s for every controller in every condition,
+  and D-074's pair is compared at 0.3 only. The conditions' levels stay. GR00T is untouched: its
+  demonstrations and its evaluation used 0.15, so its losses are set beside the expert's at 0.15,
+  through seed 1 and NVIDIA's.
+- **If it fails:** 0.15 stays everywhere and seed 3 counts as it is. No other value is tried.
+- **Cost:** about an hour of GPU time, then about 5 h to repeat the main test. The change was prompted
+  by results on the validation layouts, so the second main test is not a first look at them.
 
 ## Open items
 

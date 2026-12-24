@@ -90,6 +90,12 @@ parser.add_argument("--checkpoint", default="model_2999.pt", help="file in the r
 parser.add_argument(
     "--history", type=int, default=25, help="past steps the controller sees (stage 1's ablation: 6)"
 )
+parser.add_argument(
+    "--min-turn",
+    type=float,
+    default=None,
+    help="the expert's smallest turn command in rad/s (default: NavParams.min_turn; D-075)",
+)
 add_launcher_args(parser)
 args, overrides = parser.parse_known_args()
 
@@ -111,7 +117,7 @@ import pi_wbc.tasks  # noqa: E402, F401
 from pi_wbc import provenance  # noqa: E402
 from pi_wbc.stage3 import conditions as C  # noqa: E402
 from pi_wbc.stage3 import layout as L  # noqa: E402
-from pi_wbc.stage3.expert import PHASES, Expert, ExpertParams  # noqa: E402
+from pi_wbc.stage3.expert import PHASES, Expert, ExpertParams, with_min_turn  # noqa: E402
 from pi_wbc.stage3.judge import Judge, JudgeParams  # noqa: E402
 from pi_wbc.stats import wilson_interval  # noqa: E402
 from pi_wbc.tasks.g1_pick_place import HighLevel  # noqa: E402
@@ -231,6 +237,8 @@ def main() -> None:
             else:
                 params[name] = float(value)
         expert_params = dataclasses.replace(ExpertParams(), **params)
+        if args.min_turn is not None:
+            expert_params = with_min_turn(expert_params, args.min_turn)
         expert = Expert(env, hl, args.run / "exported", expert_params)
         nv = None
         if args.low_level == "nvidia":

@@ -23,7 +23,7 @@ from __future__ import annotations
 
 import collections
 import math
-from dataclasses import dataclass, field
+from dataclasses import dataclass, field, replace
 from pathlib import Path
 
 import numpy as np
@@ -134,6 +134,15 @@ class ExpertParams:
     # the bin's opening is much larger than the grasp's tolerance
     nav_bin: nav.NavParams = field(
         default_factory=lambda: nav.NavParams(tol_pos=0.05, tol_yaw=0.08)
+    )
+
+
+def with_min_turn(params: ExpertParams, min_turn: float) -> ExpertParams:
+    """The same expert with another smallest turn command (rad/s), at the object and at the bin."""
+    return replace(
+        params,
+        nav=replace(params.nav, min_turn=min_turn),
+        nav_bin=replace(params.nav_bin, min_turn=min_turn),
     )
 
 
