@@ -85,6 +85,7 @@ items at the [end](#open-items)):
 | [D-073](#d-073-part-ds-levels-and-the-ablation-recipe-drops-out-of-the-harder-conditions-2026-12-23) | Part D's levels, and the ablation recipe drops out of the harder conditions | 2026-12-23 |
 | [D-074](#d-074-train-the-final-recipe-without-randomization-as-part-ds-fair-pair-2026-12-23) | Train the final recipe without randomization, as part D's fair pair | 2026-12-23 |
 | [D-075](#d-075-the-main-tests-first-results-and-a-test-of-a-larger-smallest-turn-2026-12-24) | The main test's first results, and a test of a larger smallest turn | 2026-12-24 |
+| [D-076](#d-076-why-our-robots-arm-pushes-other-objects-as-it-withdraws-2026-12-24) | Why our robot's arm pushes other objects as it withdraws | 2026-12-24 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2556,6 +2557,54 @@ items at the [end](#open-items)):
 - **If it fails:** 0.15 stays everywhere and seed 3 counts as it is. No other value is tried.
 - **Cost:** about an hour of GPU time, then about 5 h to repeat the main test. The change was prompted
   by results on the validation layouts, so the second main test is not a first look at them.
+
+## D-076: Why our robot's arm pushes other objects as it withdraws (2026-12-24)
+
+- **What:** part D's step 4 has its cause. The scripted expert's withdrawal has a flaw that shows
+  with either controller; the way our robot stands at the bin is what turns it into pushes.
+- **Where:** every push is on a layout where the hand reaches across the body to the far bin: 45 of
+  the 523 objects placed there through our controller and 4 of 521 through NVIDIA's. At the near bin
+  there is none in 534 and 532.
+- **The flaw:** the expert pulls the hand back to a point the arm cannot reach from there. The arm
+  runs into its joint limits and flips over about 1.2 s into the withdrawal, in all 511 far-bin
+  layouts placed through both controllers, and the hand swings over the other objects.
+- **The difference:** our robot stands turned 0.09 rad away from the working hand (median), NVIDIA's
+  0.12 rad the other way; the expert accepts 0.08 rad on either side when it lines up. The expert
+  plans the release point from the heading, so ours lets go 5 cm further across, and its arm flips
+  with the hand 4 cm further over the table. Of our 45 pushes, 30 are in the third of the layouts
+  where the robot is turned furthest that way, and 4 in the opposite third.
+- **The test** ([withdrawal.py](../scripts/withdrawal.py)): the withdrawal is computed again on the
+  recorded body motion, with parts of that motion taken from the other controller's recording of the
+  same layout. Layouts out of 511 where the hand touches another object:
+
+  | Taken from the other controller | Ours | NVIDIA's |
+  |---|---:|---:|
+  | nothing | 66 | 5 |
+  | pelvis position | 74 | 7 |
+  | heading | 31 | 13 |
+  | release point | 34 | 9 |
+  | pelvis tilt and waist | 25 | 6 |
+  | heading and release point | 8 | 46 |
+  | all four | 3 | 69 |
+
+  Heading and release point together move the touches in both directions. Tilt and waist alone also
+  cut ours by more than half, but add almost nothing to NVIDIA's.
+- **How firm this is:**
+  - The idea came from looking at the first 110 layouts. On the 401 others it holds: 50 touches
+    become 6 for ours, and 5 become 34 for NVIDIA's.
+  - The replay has no forces and no reaction of the body. It touches something in 29 of our 45
+    pushed episodes, and in 37 of the 466 clean ones: it explains the rate, not each episode.
+  - The arm follows its targets with one lag setting, chosen on clean recordings. Two others (16
+    rad/s with damping 0.9, 24 with 1.2; 150 layouts) change the counts (28 and 25 touches against
+    18) but not the pattern (4 and 2 after the swap, against 2).
+  - Why each controller settles on its side of the heading tolerance was not looked into.
+- **What it means:** stage 3's gap between the controllers (92.8% against 96.4%, D-046) is mostly
+  this meeting of the expert's withdrawal with a small heading offset, not a loss of balance.
+  GR00T learned from these demonstrations, and through our controller its pushes after the expert's
+  walk come in the same phase (D-070); its runs were not replayed.
+- **Not done:** no fix was tried. Bringing the hand back along a path the arm can reach is the
+  obvious one, but it needs new demonstrations and training, which part D leaves out.
+- **Cost:** no GPU time; 0.85 GB of recordings copied and 2.5 minutes on a laptop.
 
 ## Open items
 

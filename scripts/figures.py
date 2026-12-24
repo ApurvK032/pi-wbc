@@ -25,6 +25,8 @@ GitHub's light and dark themes):
   expert, for the pairs on our controller and on NVIDIA's (D-069).
 - failures: where failed episodes went wrong first, GR00T alone and after the expert's
   walk-up, for the pairs on our controller and on NVIDIA's (D-070).
+- withdrawal: how often the hand touches another object when the expert's withdrawal is computed
+  again with parts of the body's motion swapped between the controllers (D-076).
 - system: the two layers and what passes between them (a drawing, no data).
 - progress: GR00T's success from the first try to the test layouts, beside the scripted
   expert (D-054 to D-057).
@@ -974,6 +976,44 @@ def failures(t, mode):
     plt.close(fig)
 
 
+def withdrawal(t, mode):
+    d = load_json(Path("results/stage5/withdrawal/swap.json"))
+    groups = (
+        ("", "own motion"),
+        ("P", "other's\nposition"),
+        ("H", "other's\nheading"),
+        ("S", "other's\nrelease point"),
+        ("T", "other's tilt\nand waist"),
+        ("HS", "other's heading\nand release point"),
+    )
+    series = (("recorded through this project's controller", "after", "ours"),
+              ("recorded through NVIDIA's controller", "before", "nvidia"))  # fmt: skip
+    fig, ax = plt.subplots(figsize=(8.4, 3.8), dpi=150)
+    style(ax, t)
+    ax.grid(axis="x", visible=False)
+    w = 0.36
+    for i, (label, key, low) in enumerate(series):
+        for j, (swap, _) in enumerate(groups):
+            n = d[low]["touches_with"][swap]
+            v = 100 * n / d["layouts"]
+            x = j + (i - 0.5) * (w + 0.03)
+            ax.bar(x, v, w, color=t[key], linewidth=0, label=label if j == 0 else None)
+            ax.text(x, v + 0.3, f"{v:.1f}%", color=t["ink"], fontsize=9.5, ha="center")
+    ax.set_xticks(range(len(groups)), [name for _, name in groups])
+    ax.tick_params(axis="x", labelsize=9)
+    top = max(max(d[k]["touches_with"].values()) for _, _, k in series) / d["layouts"] * 100
+    ax.set_ylim(0, 1.15 * top)
+    ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0f}%")
+    ax.set_ylabel("replays where the hand\ntouches another object", color=t["ink2"], fontsize=9)
+    leg = fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=2, frameon=False,
+                     fontsize=9, bbox_to_anchor=(0.5, 0.0))  # fmt: skip
+    plt.setp(leg.get_texts(), color=t["ink"])
+    fig.patch.set_alpha(0)
+    fig.subplots_adjust(left=0.11, right=0.98, top=0.97, bottom=0.27)
+    fig.savefig(OUT / f"withdrawal-{mode}.png", transparent=True)
+    plt.close(fig)
+
+
 def system(t, mode):
     fig, ax = plt.subplots(figsize=(9.6, 3.5), dpi=150)
     ax.set_xlim(-0.6, 96.6)
@@ -1053,7 +1093,7 @@ def progress(t, mode):
 
 FIGURES = {f.__name__: f for f in (turning, kicks, ablation, tracking, training, engines, falls,
                                     stage3, stance, stops, handover, failures,
-                                    system, progress)}  # fmt: skip
+                                    withdrawal, system, progress)}  # fmt: skip
 
 
 def main() -> None:

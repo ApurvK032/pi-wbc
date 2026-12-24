@@ -125,7 +125,7 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
   (the VLA runs of stage 4 are one seed each), development
   seeds for choices and frozen test seeds reported in full for every candidate recipe (one
   problem first seen there led to D-024), 95% Wilson intervals, and result files stamped with
-  their commit, code hash, package versions and GPU. 75 decisions are logged with what each one
+  their commit, code hash, package versions and GPU. 76 decisions are logged with what each one
   cost.
 - **Debugged in the open.** Four problems were found and fixed on the way (slow walking, falls at
   full arm ranges, too short a history, lost turning), each traced to its cause with an
@@ -367,8 +367,10 @@ instructions name them.</em></p>
 
 - **Our controller against NVIDIA's.** Under the same commands, the expert succeeds more often
   through NVIDIA's Decoupled WBC (96.4% against 92.8%, paired p = 3.5e-5). Nearly all of the
-  gap is other objects pushed while our robot withdraws its arm from the bin (left); why is a
-  stage 5 lead.
+  gap is other objects pushed while our robot withdraws its arm from the bin (left). Stage 5
+  found why: the expert's withdrawal makes the arm flip over, and our robot stands turned so that
+  the hand is still over the table when it does
+  ([D-076](DECISIONS.md#d-076-why-our-robots-arm-pushes-other-objects-as-it-withdraws-2026-12-24)).
 - **The command rate matters.** Replaying the expert's commands open loop, holding each for
   two control steps (a 25 Hz stream) costs 21-25 points with either controller (right), so the
   datasets also come at 50 frames per second, the rate of NVIDIA's own G1 data.

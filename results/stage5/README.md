@@ -166,6 +166,35 @@ the rule was committed before any failure was looked at
 Files: [failures/](failures/): one file of measures per pass and for the expert through each
 controller, and the table with its limits and checks ([table.json](failures/table.json)).
 
+## Part D, step 4: why the withdrawing arm pushes other objects (D-076)
+
+The scripted expert pushes another object while it withdraws the arm in 45 of 1,088 episodes through
+our controller and in 4 through NVIDIA's. All of them are on layouts where the hand reaches across
+the body to the far bin. There the expert pulls the hand back to a point the arm cannot reach, and
+the arm flips over about 1.2 s into the withdrawal. It does so through both controllers, but our
+robot stands turned about 0.1 rad away from the working hand and NVIDIA's about 0.1 rad the other
+way, so through ours the hand is still over the table when the arm flips.
+
+The withdrawal was computed again on 511 layouts, with parts of the body's motion taken from the
+other controller's recording ([script](../../scripts/withdrawal.py)):
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/withdrawal-dark.png">
+  <img src="../figures/withdrawal-light.png" alt="Share of 511 replayed withdrawals where the hand touches another object. Ours: 12.9% with its own motion, 14.5% with the other controller's position, 6.1% with its heading, 6.7% with its release point, 4.9% with its tilt and waist, 1.6% with heading and release point. NVIDIA's: 1.0%, 1.4%, 2.5%, 1.8%, 1.2% and 9.0%" width="760">
+</picture>
+</p>
+
+- **Heading and release point together move the touches both ways**: 66 to 8 for ours, 5 to 46 for
+  NVIDIA's. The expert plans the release point from the heading, so the two go together.
+- **Tilt and waist matter for ours too** (66 to 25), but add almost nothing to NVIDIA's (5 to 6).
+- **How firm this is:** the idea came from the first 110 layouts and holds on the 401 others (50 to
+  6, and 5 to 34). The replay has no forces: it touches something in 29 of our 45 pushed episodes and
+  in 37 of the 466 clean ones, so it explains the rate, not each episode.
+- **Not tested:** a fix, and GR00T's own runs.
+
+Files: [withdrawal/swap.json](withdrawal/swap.json).
+
 ## The expert through NVIDIA's controller on the validation layouts
 
 The stance tables and the hand-over test need the expert's own episode on every layout a

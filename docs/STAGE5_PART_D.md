@@ -95,6 +95,10 @@ D-070). Compare the hand's path and the pelvis's sway and heading during the wit
 episodes, clean ones, and the same layouts through NVIDIA's. The outcome is a cause or "not
 found". A fix that needs new demonstrations and training is not part of this plan.
 
+*Outcome (D-076): a cause was found. The expert pulls the hand back to a point the arm cannot reach
+from the far bin, so the arm flips over; our robot's heading at the bin has the hand still over the
+table when it does.*
+
 ## 6. How it is judged (fixed before any run)
 
 - **Main number:** success by the shared judge (D-052), with 95% Wilson intervals, on the same 256
