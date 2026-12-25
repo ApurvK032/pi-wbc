@@ -86,6 +86,7 @@ items at the [end](#open-items)):
 | [D-074](#d-074-train-the-final-recipe-without-randomization-as-part-ds-fair-pair-2026-12-23) | Train the final recipe without randomization, as part D's fair pair | 2026-12-23 |
 | [D-075](#d-075-the-main-tests-first-results-and-a-test-of-a-larger-smallest-turn-2026-12-24) | The main test's first results, and a test of a larger smallest turn | 2026-12-24 |
 | [D-076](#d-076-why-our-robots-arm-pushes-other-objects-as-it-withdraws-2026-12-24) | Why our robot's arm pushes other objects as it withdraws | 2026-12-24 |
+| [D-077](#d-077-the-main-test-is-run-again-with-the-larger-smallest-turn-2026-12-24) | The main test is run again with the larger smallest turn | 2026-12-24 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2605,6 +2606,33 @@ items at the [end](#open-items)):
 - **Not done:** no fix was tried. Bringing the hand back along a path the arm can reach is the
   obvious one, but it needs new demonstrations and training, which part D leaves out.
 - **Cost:** no GPU time; 0.85 GB of recordings copied and 2.5 minutes on a laptop.
+
+## D-077: The main test is run again with the larger smallest turn (2026-12-24)
+
+- **What:** 0.3 rad/s passed D-075's rule, so the main test is run again with it, and D-074's pair
+  will be compared at 0.3 only.
+- **The test** (job 11103454; solved of the 96 development layouts, shared judge):
+
+  | | Normal, 0.15 | Normal, 0.3 | Delay 50 ms, 0.15 | Delay 50 ms, 0.3 |
+  |---|---:|---:|---:|---:|
+  | Ours, final, seed 1 | 90 | 90 | 80 | 78 |
+  | Ours, final, seed 2 | 87 | 86 | 69 | 74 |
+  | Ours, final, seed 3 | 18 | **76** | 79 | 75 |
+  | NVIDIA's | 95 | 95 | 57 | 62 |
+
+  Seed 3 needed 72 and solves 76; its time-outs on the last small steps go from 76 to 0. The largest
+  loss elsewhere is 4 layouts (seed 3 with the delay), where 10 were allowed.
+- **What it does not show:** that seed 3 is now as good as the others. It is still 10 and 14 layouts
+  behind them in normal conditions, 11 of its 20 failures being other objects pushed. With the delay
+  each controller solves 11 to 23 layouts at one setting and not at the other, in both directions,
+  so small changes there mean nothing.
+- **What runs** ([condition_grid.sbatch](../msi/jobs/condition_grid.sbatch)): our three seeds and
+  NVIDIA's in the five conditions, 20 runs of 256. The results go to a new folder; those at 0.15
+  stay (D-075).
+- **Left out:** the six controllers of the ablation recipe. They left the harder conditions at
+  D-073, and D-074's pair has taken over their question. Their normal results stay at 0.15 and are
+  not set beside results at 0.3.
+- **Cost:** about 5 h of GPU time on an A40, in two jobs.
 
 ## Open items
 

@@ -1,6 +1,8 @@
 #!/bin/bash
-# Stage 5, part D, step 2 (docs/STAGE5_PART_D.md, D-071 to D-074): the scripted expert on the 256
-# validation layouts in normal conditions and the four chosen harder ones.
+# Stage 5, part D, step 2 (docs/STAGE5_PART_D.md, D-071 to D-077): the scripted expert on the 256
+# validation layouts in normal conditions and the four chosen harder ones, with a smallest turn
+# command of 0.3 rad/s. The first main test, at 0.15 rad/s, is this file at commit 11a206e; its
+# results are in logs/conditions/val and are not touched.
 #
 # Submit from the repository root; account and partition stay on the command line so they
 # never enter the repository:
@@ -11,14 +13,12 @@
 #   ours-s1 ours-s2 ours-s3   our final controller, training seeds 1-3: five conditions
 #   nvidia                    NVIDIA's: five conditions
 #   plain-s1 .. plain-s3      our final recipe without randomization: five conditions (D-074)
-#   full-s1 .. full-s3        stage 1's ablation recipe, all randomization: normal only (D-073)
-#   none-s1 .. none-s3        the same recipe without randomization: normal only (D-073)
 #
 # A run is one controller in one condition, about 25 min (ours) or 50 min (NVIDIA's) with
 # PIWBC_PARALLEL runs (default 2) sharing the GPU. Finished runs are skipped, so a job can be
 # submitted again; two jobs at the same time must not name the same controller. Results:
-# logs/conditions/val/<controller>-<condition>.json; logs: logs/slurm/piwbc-grid-<job>.out and
-# logs/slurm/piwbc-grid-<job>/.
+# logs/conditions/val-turn-0.3/<controller>-<condition>.json; logs: logs/slurm/piwbc-grid-<job>.out
+# and logs/slurm/piwbc-grid-<job>/.
 #SBATCH --job-name=piwbc-grid
 #SBATCH --nodes=1
 #SBATCH --ntasks=1
@@ -29,7 +29,8 @@
 #SBATCH --output=logs/slurm/%x-%j.out
 
 set -uo pipefail
-HARDER=(kick-0.2 floor-0.2 delay-50 mass-6) # chosen on the development layouts (D-073)
+CONDITIONS=(normal kick-0.2 floor-0.2 delay-50 mass-6) # chosen on the development layouts (D-073)
+MIN_TURN=0.3                                           # rad/s (D-075, D-077)
 [ $# -gt 0 ] || { echo "usage: condition_grid.sbatch <controller>..."; exit 1; }
 SIF=${PIWBC_SIF:-$HOME/containers/pi-wbc.sif}
 PARALLEL=${PIWBC_PARALLEL:-2}
@@ -42,17 +43,12 @@ folder() { # a controller's run folder (NVIDIA's runs still read our seed 1's co
         ours-s2) echo "${STUDENTS}/slurm-5571880-full-range-long" ;;
         ours-s3) echo "${STUDENTS}/slurm-5538135-full-range-long" ;;
         plain-s[123]) echo "${STUDENTS}/final-plain-${1#plain-}-student" ;;
-        full-s[123]) echo "${STUDENTS}/pc-ts-full-student-ramp-${1#full-}-1000it" ;;
-        none-s1) echo "${STUDENTS}/pc-abl-none-student-ramp-s1-1000it" ;;
-        none-s2) echo "${STUDENTS}/slurm-5335806-abl-none" ;;
-        none-s3) echo "${STUDENTS}/slurm-5335807-abl-none" ;;
     esac
 }
-checkpoint() { case $1 in full-* | none-*) echo model_999.pt ;; *) echo model_2999.pt ;; esac; }
 
 for controller in "$@"; do
     [ -n "$(folder "${controller}")" ] || { echo "unknown controller: ${controller}"; exit 1; }
-    file=$(folder "${controller}")/$(checkpoint "${controller}")
+    file=$(folder "${controller}")/model_2999.pt
     [ -f "${file}" ] || { echo "no checkpoint: ${file}"; exit 1; }
     if [ "${controller}" = nvidia ] && [ ! -d third_party/gr00t_wbc/policy ]; then
         echo "NVIDIA's policies are not here"
@@ -68,7 +64,7 @@ export PYTHONPATH="${PWD}/${SNAP}/src${PYTHONPATH:+:${PYTHONPATH}}"
 echo "commit ${COMMIT:0:7}, run from a copy at ${SNAP}"
 echo "node $(hostname -s), GPU $(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader)"
 
-OUT=logs/conditions/val
+OUT=logs/conditions/val-turn-${MIN_TURN}
 LOG=logs/slurm/piwbc-grid-${SLURM_JOB_ID}
 FAILED=${LOG}/failed
 mkdir -p "${OUT}" "${LOG}"
@@ -78,14 +74,11 @@ expert() { # <controller> <condition>
     local name=$1-$2
     local out=${OUT}/${name}.json log=${LOG}/${name}.log start=${SECONDS}
     [ -s "${out}" ] && { echo "${name}: done before"; return 0; }
-    local args=(--run "$(folder "$1")" --checkpoint "$(checkpoint "$1")")
-    case $1 in
-        nvidia) args+=(--low-level nvidia) ;;
-        full-* | none-*) args+=(--history 6) ;;
-    esac
+    local args=(--run "$(folder "$1")")
+    [ "$1" = nvidia ] && args+=(--low-level nvidia)
     if apptainer exec --nv "${SIF}" uv run --frozen python "${SNAP}/scripts/expert_rollout.py" \
-        "${args[@]}" --condition "$2" --first-seed 40000 --episodes 256 --num-envs 64 \
-        --out "${out}" --viz none > "${log}" 2>&1 && [ -s "${out}" ]; then
+        "${args[@]}" --condition "$2" --min-turn "${MIN_TURN}" --first-seed 40000 \
+        --episodes 256 --num-envs 64 --out "${out}" --viz none > "${log}" 2>&1 && [ -s "${out}" ]; then
         echo "${name}: $(grep -h 'shared judge' "${log}" | sed 's/.*judge: //'), $((SECONDS - start)) s"
     else
         echo "FAILED: ${name}"
@@ -96,9 +89,7 @@ expert() { # <controller> <condition>
 
 echo "== runs, ${PARALLEL} at a time; $(date '+%T')"
 for controller in "$@"; do
-    conditions=(normal "${HARDER[@]}")
-    case ${controller} in full-* | none-*) conditions=(normal) ;; esac
-    for condition in "${conditions[@]}"; do
+    for condition in "${CONDITIONS[@]}"; do
         while [ "$(jobs -rp | wc -l)" -ge "${PARALLEL}" ]; do sleep 2; done
         { expert "${controller}" "${condition}" || touch "${FAILED}"; } &
     done
