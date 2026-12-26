@@ -8,6 +8,7 @@ the expert and the shared judge. The first `--count` that qualify, by layout see
 Of each only a clip is rendered and exported: from the first command of the correction to the end
 of the arm's raise, plus the 29 steps that GR00T's 30-step action chunks look ahead. The walk to the
 wrong stop is never shown, and what follows the raise is left to the ordinary demonstrations.
+With `--through reach` the clips go on to the end of the reach (D-085, scripts/raise_handoff.py).
 
 Every chosen recording is opened and checked: the robot stands where the run's report says it did
 at the clip's first step, it was told to stand still until then, and the clip has one raise.
@@ -39,7 +40,7 @@ def qualifies(row: dict, spots: dict[str, float]) -> bool:
     return o["counts"] and o["recovered"] and row["label"] == "success"
 
 
-def clip_of(rec: dict, wrong_stop: dict) -> tuple[int, int]:
+def clip_of(rec: dict, wrong_stop: dict, through: str = "raise") -> tuple[int, int]:
     """The clip's first step and the one after its last. `rec` holds the recording's `phase`,
     `root_pose`, `cmd_velocity` and the phases' names."""
     start = wrong_stop["from_step"]
@@ -51,9 +52,15 @@ def clip_of(rec: dict, wrong_stop: dict) -> tuple[int, int]:
     raising = np.flatnonzero(rec["phase"][start:] == rec["phases"].index("raise")) + start
     if len(raising) == 0 or raising[-1] - raising[0] + 1 != len(raising):
         raise ValueError("the correction does not end in one raise of the arm")
-    end = int(raising[-1]) + HORIZON
+    last = int(raising[-1])
+    if through == "reach":  # the phase right after the raise, to its first interruption
+        after = rec["phase"][last + 1 :] != rec["phases"].index("reach")
+        if after[0]:
+            raise ValueError("no reach follows the raise")
+        last += int(np.argmax(after)) if after.any() else len(after)
+    end = last + HORIZON
     if end > len(rec["phase"]):
-        raise ValueError("the recording ends within 30 steps of the raise")
+        raise ValueError(f"the recording ends within 30 steps of the {through}")
     return start, end
 
 
@@ -80,6 +87,7 @@ def main() -> None:
     parser.add_argument("--recordings", type=Path, required=True)
     parser.add_argument("--replay", type=Path, required=True)
     parser.add_argument("--count", type=int, required=True)
+    parser.add_argument("--through", choices=["raise", "reach"], default="raise")
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     run, replay = json.loads(args.run.read_text()), json.loads(args.replay.read_text())
@@ -112,7 +120,7 @@ def main() -> None:
         if (rec["meta"]["seed"], rec["meta"]["outcome"]["label"]) != (s, "success"):
             raise SystemExit(f"seed {s}: the recording is of another episode")
         try:
-            start, end = clip_of(rec, stop)
+            start, end = clip_of(rec, stop, args.through)
         except ValueError as e:
             raise SystemExit(f"seed {s}: {e}") from None
         clips[str(s)] = [start, end]
@@ -132,7 +140,7 @@ def main() -> None:
         "name": "walk fix, correction clips v1",
         "rule": f"D-082: the first {args.count:,} by layout seed that stood at a wrong stop, "
                 "realigned and succeeded, from the correction's first command to the end of the "
-                "raise plus 29 steps",
+                f"{args.through} plus 29 steps",
         "run": str(args.run), "recordings": str(args.recordings), "replay": str(args.replay),
         "controller_run": run["controller_run"], "expert_params": run["expert_params"],
         "wrong_stops": Path(run["wrong_stops"]).name,

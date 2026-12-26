@@ -94,6 +94,7 @@ items at the [end](#open-items)):
 | [D-082](#d-082-the-second-pilot-passes-the-training-data-is-the-correction-alone-2026-12-26) | The second pilot passes; the training data is the correction alone | 2026-12-26 |
 | [D-083](#d-083-checks-before-the-training-how-gr00t-stood-how-a-correction-ends-and-what-is-drawn-2026-12-26) | Checks before the training: how GR00T stood, how a correction ends, and what is drawn | 2026-12-26 |
 | [D-084](#d-084-gr00t-leans-at-its-wrong-stops-the-corrections-end-almost-like-the-demonstrations-2026-12-26) | GR00T leans at its wrong stops; the corrections end almost like the demonstrations | 2026-12-26 |
+| [D-085](#d-085-the-end-of-the-clips-is-judged-joint-by-joint-and-by-size-on-the-clips-themselves-2026-12-26) | The end of the clips is judged joint by joint, and by size, on the clips themselves | 2026-12-26 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2874,8 +2875,8 @@ items at the [end](#open-items)):
 ## D-084: GR00T leans at its wrong stops; the corrections end almost like the demonstrations (2026-12-26)
 
 - **What, D-083's first check (posture): passed, and it changes the data.** GR00T leaned at 170 of its 173
-  wrong stops, by 0.28 to 0.30 rad (5th to 95th percentile; the expert's lean is 0.28), and stood upright at 3. None was in between. The pilots' coin toss was wrong. Every stop now carries
-  GR00T's own lean ([wrong_stops.json](../results/walk_fix/wrong_stops.json)).
+  wrong stops, by 0.28 to 0.30 rad (5th to 95th percentile; the expert's lean is 0.28), and stood upright at
+  3. None was in between. The pilots' coin toss was wrong. Every stop now carries GR00T's own lean ([wrong_stops.json](../results/walk_fix/wrong_stops.json)).
 - **What this means for the second pilot.** Its GO stands under its rule, but half of its stops were upright,
   which GR00T's almost never are. By posture, seen afterwards:
 
@@ -2899,7 +2900,7 @@ items at the [end](#open-items)):
   | Waist yaw | **81.3%** | 0.70 / 0.72 degrees |
   | Waist roll | **79.6%** | -0.13 / -0.06 degrees |
   | Waist pitch | 99.7% | 16.7 / 16.7 degrees |
-  | Arm joints, left / right hand | 96.1% / 90.1% | |
+  | Arm joints, left / right hand, all 14 pooled (corrected in D-085) | 96.1% / 90.1% | |
 
 - **Whole episodes were considered again, as the rule asks, and the clips stay.** The rule counted ranks and
   had no size: in the demonstrations the middle 90% of the waist's yaw and roll spans 0.2 and 0.5
@@ -2912,6 +2913,32 @@ items at the [end](#open-items)):
 - **What to be careful with:** at 25 of the 173 stops an elbow was already more than 0.1 rad from where it
   usually is there. The corrections start with the arms at rest, so they don't show that state.
 - **Cost:** no GPU time. Files: [results/walk_fix/](../results/walk_fix/).
+
+## D-085: The end of the clips is judged joint by joint, and by size, on the clips themselves (2026-12-26)
+
+- **A correction to D-084:** the arm joints did not pass. The script pooled all 14, so good joints hid bad
+  ones: 13 joints always inside and one never would have read 92.9%. For the right hand 2,750 of 3,052
+  values lay inside, and passing joint by joint takes at least 2,758, so at least one joint misses 90%.
+  Which one can't be read from the saved file. The script now names the worst joint.
+- **It also looked at the wrong moment.** It compared the raise's first frame. The clips end at its last,
+  75 steps later, after the arm has moved a long way.
+- **What:** [raise_handoff.py](../scripts/raise_handoff.py) replaces that check, on the 1,000 clips
+  themselves, before anything is rendered. It compares them with the 1,000 demonstrations at the raise's
+  first and last frames and over the first 15 frames of the reach (one interval between GR00T's calls), for
+  each working hand and for each arm and waist joint, the heading, the pelvis height and the target's place
+  by itself.
+- **The rule, set before any of its numbers are known:** at the raise's last frame and in those 15 frames of
+  the reach, take how far outside the demonstrations' middle 98% the 95th percentile of the clips lies. If for
+  any quantity that is more than it normally changes in 15 steps, and more than 1 degree (1 cm for
+  lengths), the clips are extended to the end of the reach. The data job does this by itself.
+- **Why extend by the reach and not to the end of the episode:** the reach lasts 75 frames, so the original
+  walk to the table would be seen about 4% less often than with the present clips. Whole episodes would
+  cost about 31%.
+- **Tried on demonstrations against demonstrations,** split in halves 40 times: no false alarm for the right
+  hand (396 episodes), 4 for the left (140; the cluster has 267).
+- **What to be careful with:** this can show a mismatch, not that the clips are harmless. Longer clips don't
+  help with the bent elbows of D-084, which are at the correction's start.
+- **Cost:** no GPU time.
 
 ## Open items
 

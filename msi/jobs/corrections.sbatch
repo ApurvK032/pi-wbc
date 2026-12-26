@@ -12,6 +12,8 @@
 #   record    1,440 unused training layouts (14000-15439), 96 at a time (about 95 min on an A40)
 #   replay    the commands of the first 96 recordings again, the check of D-042
 #   choose    the first 1,000 that qualify, and the clip of each (scripts/correction_manifest.py)
+#   handoff   whether the clips end where the demonstrations can take over; if not, the clips are
+#             extended to the end of the reach (scripts/raise_handoff.py, D-085)
 #   render    the head camera at 50 frames per second, clips only
 #   export    GR00T's dataset layout, its own statistics, and its own loader on 40 episodes
 #   sampler   which frames each training run will draw, by GR00T's own sampling code (D-083)
@@ -41,6 +43,8 @@ cd "${SLURM_SUBMIT_DIR}" || exit 1
 [ -x "${GROOT}/.venv/bin/python" ] || { echo "no GR00T environment at ${GROOT}/.venv"; exit 1; }
 DEMOS=logs/export/pi_wbc_g1_pick_place_train_v1_50fps
 [ -s "${DEMOS}/meta/relative_stats.json" ] || { echo "no demonstrations at ${DEMOS}"; exit 1; }
+DEMO_REC=logs/dataset/train-v1  # the same demonstrations' recordings
+[ -e "${DEMO_REC}/10000.npz" ] || { echo "no recordings at ${DEMO_REC}"; exit 1; }
 [ -e "${OUT}/corrections-sampler.json" ] && { echo "the dataset is finished: ${SET}"; exit 1; }
 
 COMMIT=${PIWBC_COMMIT:-$(git rev-parse HEAD)}
@@ -66,7 +70,7 @@ step() { # name, the file it must write, what to show of its log, then the comma
         tail -30 "${log}"
         exit 1
     fi
-    grep -hE "${show}" "${log}" | tail -4
+    grep -hE "${show}" "${log}" | tail -20
 }
 
 step record "${OUT}/corrections.json" '^\[expert\] (success|shared judge)' \
@@ -81,8 +85,18 @@ step choose "${OUT}/corrections-manifest.json" '^\[corrections\]' \
     ours correction_manifest.py --run "${OUT}/corrections.json" --recordings "${REC}" \
     --replay "${OUT}/corrections-replay.json" --count 1000 \
     --out "${OUT}/corrections-manifest.json"
+step handoff "${OUT}/corrections-handoff.json" '^\[handoff\]' \
+    ours raise_handoff.py --manifest "${OUT}/corrections-manifest.json" --recordings "${REC}" \
+    --demos "${DEMO_REC}" --out "${OUT}/corrections-handoff.json"
+CLIPS=${OUT}/corrections-manifest.json
+if grep -q '"extend": true' "${OUT}/corrections-handoff.json"; then
+    CLIPS=${OUT}/corrections-manifest-reach.json
+    step choose-reach "${CLIPS}" '^\[corrections\] [0-9]+ clips' \
+        ours correction_manifest.py --run "${OUT}/corrections.json" --recordings "${REC}" \
+        --replay "${OUT}/corrections-replay.json" --count 1000 --through reach --out "${CLIPS}"
+fi
 step render "${VID}/render.json" '^\[render\] [0-9]+ videos' \
-    ours render_episodes.py --episodes "${REC}" --seeds "${OUT}/corrections-manifest.json" \
+    ours render_episodes.py --episodes "${REC}" --seeds "${CLIPS}" \
     --fps 50 --sheets 4 --out "${VID}" --viz none
 # the export refuses a folder that exists: one left unfinished by a job that was cut off is
 # moved aside, not deleted
@@ -91,7 +105,7 @@ if [ -e "${SET}" ] && [ ! -s "${SET}/meta/pi_wbc.json" ]; then
 fi
 step export "${SET}/meta/pi_wbc.json" '^\[export\]' \
     ours export_dataset.py --recordings "${REC}" --render "${VID}" \
-    --seeds "${OUT}/corrections-manifest.json" --workers 8 --out "${SET}"
+    --seeds "${CLIPS}" --workers 8 --out "${SET}"
 # both files: GR00T stops if one dataset has relative statistics and the other has not
 step statistics "${SET}/meta/relative_stats.json" 'Computing statistics for action' \
     groot "${GROOT}/gr00t/data/stats.py" "${SET}" UNITREE_G1

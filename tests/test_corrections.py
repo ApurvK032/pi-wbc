@@ -58,6 +58,20 @@ def test_a_recording_that_does_not_fit_its_report_is_refused():
         M.clip_of(recording(rest=20), stop)
 
 
+def test_a_clip_through_the_reach():
+    rec, stop = recording(), stop_row()["wrong_stop"]
+    first = START + ALIGN + RAISE
+    rec["phase"][first + 80 :] = P["fine_pre"]
+    start, end = M.clip_of(rec, stop, "reach")
+    last = end - M.HORIZON
+    assert start == START and last == first + 79 and rec["phase"][last] == P["reach"]
+    with pytest.raises(ValueError, match="30 steps of the reach"):
+        M.clip_of(recording(rest=100), stop, "reach")  # the reach is the recording's last phase
+    rec["phase"][first:] = P["fine_pre"]
+    with pytest.raises(ValueError, match="no reach"):
+        M.clip_of(rec, stop, "reach")
+
+
 def test_what_qualifies():
     assert M.qualifies(stop_row(), SPOTS)
     assert not M.qualifies(stop_row(label="dropped"), SPOTS)

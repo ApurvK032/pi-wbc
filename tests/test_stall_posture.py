@@ -58,6 +58,15 @@ def test_the_share_inside_uses_each_columns_own_range():
     assert Q.inside(np.array([[0.5, 10.5], [0.5, 0.5]]), ref) == pytest.approx(0.75)
 
 
+def test_one_bad_joint_is_not_hidden_by_the_others():
+    """Codex's example: one joint outside in every episode, 13 inside, was 92.9% when pooled."""
+    ref = np.tile(np.linspace(0, 1, 101)[:, None], (1, 14))
+    x = np.full((100, 14), 0.5)
+    x[:, 3] = 2.0
+    assert Q.inside(x, ref) == pytest.approx(13 / 14)
+    assert Q.worst_joint(x, ref) == (E.STATE_NAMES[Q.ARMS[3]], 0.0)
+
+
 def test_leaning_is_counted_by_distance():
     def stop(off, pitch):
         return {"off": off, "waist": [0, 0, pitch], "pitch_goal": 0.28}

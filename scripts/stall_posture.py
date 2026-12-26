@@ -93,6 +93,13 @@ def inside(x: np.ndarray, reference: np.ndarray) -> float:
     return float(((x >= lo) & (x <= hi)).mean())
 
 
+def worst_joint(x: np.ndarray, reference: np.ndarray) -> tuple[str, float]:
+    """The arm joint with the smallest share inside, each joint judged by itself."""
+    shares = [inside(x[:, [j]], reference[:, [j]]) for j in range(x.shape[1])]
+    j = int(np.argmin(shares))
+    return E.STATE_NAMES[ARMS[j]], shares[j]
+
+
 def spread(x) -> list[float]:
     return np.percentile(np.asarray(x), [5, 50, 95]).round(2).tolist()
 
@@ -173,8 +180,10 @@ def main() -> None:
     for hand in "LR":  # each hand's own demonstrations: the idle arm is the other one
         c, o = (np.array([r["raise"]["arms"] for r in x if r["raise"]["hand"] == hand])
                 for x in (corrected, ordinary))  # fmt: skip
-        raised[f"arms_{hand}"] = {"inside": inside(c, o)}
-        print(f"  arm joints, {hand} hand: {raised[f'arms_{hand}']['inside']:.0%} within")
+        joint, share = worst_joint(c, o)
+        raised[f"arms_{hand}"] = {"inside_pooled": inside(c, o), "worst_joint": joint,
+                                  "inside": share}  # fmt: skip
+        print(f"  arm joints, {hand} hand: {share:.0%} within at the worst joint, {joint}")
     provenance.save_json(args.out, {
         "lean_rad": LEAN, "between_rad": BETWEEN, "near_m": NEAR, "at_the_stop": lean,
         "arms_off_rad": {k: spread(np.abs(v).max(axis=1)) for k, v in arms.items()},
