@@ -23,8 +23,12 @@ GitHub's light and dark themes):
 - stops: the same stops seen from above, one dot per episode (D-068).
 - handover: layouts solved by GR00T alone, by GR00T after the expert's walk-up, and by the
   expert, for the pairs on our controller and on NVIDIA's (D-069).
+- conditions: the expert's success in part D's five conditions, each training seed with and
+  without randomization, and NVIDIA's controller (D-078).
 - failures: where failed episodes went wrong first, GR00T alone and after the expert's
   walk-up, for the pairs on our controller and on NVIDIA's (D-070).
+- withdrawal: how often the hand touches another object when the expert's withdrawal is computed
+  again with parts of the body's motion swapped between the controllers (D-076).
 - system: the two layers and what passes between them (a drawing, no data).
 - progress: GR00T's success from the first try to the test layouts, beside the scripted
   expert (D-054 to D-057).
@@ -886,18 +890,28 @@ def stops(t, mode):
 # --- progress -----------------------------------------------------------------------------
 
 
+def part_d(min_turn: float) -> dict[tuple[str, str], float]:
+    """The expert's success in %, by controller and condition, on the 256 validation layouts."""
+    runs = load_json(Path("results/stage5/conditions/labels.json"))
+    return {
+        (r["controller"], r["condition"]): 100 * r["labels"].count("success") / len(r["labels"])
+        for r in runs
+        if r["min_turn"] == min_turn
+    }
+
+
 def handover(t, mode):
     def rates(folder, runs):
         paths = [Path("results/stage5") / folder / f"{r}-p{p}.json" for r in runs for p in (1, 2)]
         return [100 * d["success"] / d["episodes"] for d in map(load_json, paths)]
 
-    judged = load_json(Path("results/stage4/judge/val-v1.json"))["results"]
-    ours = 100 * sum(r["judge"] == "success" for r in judged) / len(judged)
-    nv = load_json(Path("results/stage5/expert/val-nvidia.json"))
+    # the expert's two live runs of part D at GR00T's turn setting (D-078)
+    solved = part_d(0.15)
     series = (
-        ("through this project's controller", "after", ("run2-ours", "run6-ours"), ours),
+        ("through this project's controller", "after", ("run2-ours", "run6-ours"),
+         solved["ours-s1", "normal"]),
         ("through NVIDIA's controller", "before", ("run5-nvidia", "run7-nvidia"),
-         100 * nv["judge_success"] / nv["episodes"]),
+         solved["nvidia", "normal"]),
     )  # fmt: skip
     groups = (
         "GR00T walks\nand does the task",
@@ -929,6 +943,45 @@ def handover(t, mode):
     fig.patch.set_alpha(0)
     fig.subplots_adjust(left=0.08, right=0.98, top=0.97, bottom=0.24)
     fig.savefig(OUT / f"handover-{mode}.png", transparent=True)
+    plt.close(fig)
+
+
+def conditions(t, mode):
+    solved = part_d(0.3)
+    panels = (
+        ("delay-50", "50 ms delay"),
+        ("floor-0.2", "Slippery floor"),
+        ("normal", "Normal"),
+        ("kick-0.2", "Kicks"),
+        ("mass-6", "Heavier objects"),
+    )
+    fig, axes = plt.subplots(1, len(panels), figsize=(9.4, 3.7), dpi=150, sharey=True)
+    for ax, (condition, title) in zip(axes, panels, strict=True):
+        style(ax, t)
+        ax.grid(axis="x", visible=False)
+        ax.axhline(solved["nvidia", condition], color=t["before"], linewidth=1.6,
+                   linestyle=(0, (4, 3)), label="NVIDIA's controller")  # fmt: skip
+        for seed, marker in zip(SEEDS, "osD", strict=True):
+            ys = [solved[f"{kind}-s{seed}", condition] for kind in ("plain", "ours")]
+            ax.plot((0, 1), ys, color=t["after"], linewidth=1.8, marker=marker, markersize=6.5,
+                    clip_on=False, label=f"this project's, training seed {seed}")  # fmt: skip
+        ax.set_title(title, color=t["ink"], fontsize=10.5, fontweight="bold", pad=10)
+        ax.set_xticks((0, 1), ("without", "with"))
+        ax.set_xlim(-0.35, 1.35)
+        ax.set_ylim(0, 100)
+        ax.set_yticks([0, 25, 50, 75, 100], ["0%", "25%", "50%", "75%", "100%"])
+    axes[0].set_ylabel("layouts solved", color=t["ink2"], fontsize=9)
+    fig.text(0.53, 0.135, "domain randomization in training", color=t["ink2"], fontsize=9,
+             ha="center")  # fmt: skip
+    handles, labels = axes[0].get_legend_handles_labels()
+    order = [1, 2, 3, 0]
+    leg = fig.legend([handles[k] for k in order], [labels[k] for k in order], loc="lower center",
+                     ncol=4, frameon=False, fontsize=9, bbox_to_anchor=(0.53, 0.0),
+                     columnspacing=1.4)  # fmt: skip
+    plt.setp(leg.get_texts(), color=t["ink"])
+    fig.patch.set_alpha(0)
+    fig.subplots_adjust(left=0.075, right=0.99, top=0.9, bottom=0.27, wspace=0.12)
+    fig.savefig(OUT / f"conditions-{mode}.png", transparent=True)
     plt.close(fig)
 
 
@@ -971,6 +1024,44 @@ def failures(t, mode):
     fig.patch.set_alpha(0)
     fig.subplots_adjust(left=0.24, right=0.98, top=0.98, bottom=0.27)
     fig.savefig(OUT / f"failures-{mode}.png", transparent=True)
+    plt.close(fig)
+
+
+def withdrawal(t, mode):
+    d = load_json(Path("results/stage5/withdrawal/swap.json"))
+    groups = (
+        ("", "own motion"),
+        ("P", "other's\nposition"),
+        ("H", "other's\nheading"),
+        ("S", "other's\nrelease point"),
+        ("T", "other's tilt\nand waist"),
+        ("HS", "other's heading\nand release point"),
+    )
+    series = (("recorded through this project's controller", "after", "ours"),
+              ("recorded through NVIDIA's controller", "before", "nvidia"))  # fmt: skip
+    fig, ax = plt.subplots(figsize=(8.4, 3.8), dpi=150)
+    style(ax, t)
+    ax.grid(axis="x", visible=False)
+    w = 0.36
+    for i, (label, key, low) in enumerate(series):
+        for j, (swap, _) in enumerate(groups):
+            n = d[low]["touches_with"][swap]
+            v = 100 * n / d["layouts"]
+            x = j + (i - 0.5) * (w + 0.03)
+            ax.bar(x, v, w, color=t[key], linewidth=0, label=label if j == 0 else None)
+            ax.text(x, v + 0.3, f"{v:.1f}%", color=t["ink"], fontsize=9.5, ha="center")
+    ax.set_xticks(range(len(groups)), [name for _, name in groups])
+    ax.tick_params(axis="x", labelsize=9)
+    top = max(max(d[k]["touches_with"].values()) for _, _, k in series) / d["layouts"] * 100
+    ax.set_ylim(0, 1.15 * top)
+    ax.yaxis.set_major_formatter(lambda v, _: f"{v:.0f}%")
+    ax.set_ylabel("replays where the hand\ntouches another object", color=t["ink2"], fontsize=9)
+    leg = fig.legend(*ax.get_legend_handles_labels(), loc="lower center", ncol=2, frameon=False,
+                     fontsize=9, bbox_to_anchor=(0.5, 0.0))  # fmt: skip
+    plt.setp(leg.get_texts(), color=t["ink"])
+    fig.patch.set_alpha(0)
+    fig.subplots_adjust(left=0.11, right=0.98, top=0.97, bottom=0.27)
+    fig.savefig(OUT / f"withdrawal-{mode}.png", transparent=True)
     plt.close(fig)
 
 
@@ -1052,8 +1143,8 @@ def progress(t, mode):
 
 
 FIGURES = {f.__name__: f for f in (turning, kicks, ablation, tracking, training, engines, falls,
-                                    stage3, stance, stops, handover, failures,
-                                    system, progress)}  # fmt: skip
+                                    stage3, stance, stops, handover, conditions, failures,
+                                    withdrawal, system, progress)}  # fmt: skip
 
 
 def main() -> None:

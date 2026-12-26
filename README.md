@@ -21,36 +21,27 @@ succeeds 69.5% of the time.</em></p>
 
 | **69.5%** | **1 fall** | **2.5 m/s** | **3 simulators** |
 |:---:|:---:|:---:|:---:|
-| of 384 unseen layouts solved by GR00T through this controller (95% CI 64.8-73.9%) | in 66,000 MuJoCo test episodes without kicks, over three training seeds | kicks survived at least 95% of the time, on every training seed | run the same policy without retraining: Isaac Lab, Isaac Sim (PhysX) and MuJoCo |
+| of 384 unseen layouts solved by GR00T through this controller (95% CI 64.8-73.9%) | in 66,000 MuJoCo test episodes without kicks, over three training seeds | kicks survived at least 95% of the time by the controller alone, on every training seed | run the same policy without retraining: Isaac Lab, MuJoCo (a close relative of the training physics) and Isaac Sim (PhysX) |
 
 Everything here is simulation. Nothing has run on a real robot.
 
-<p align="center">
-  <img src="results/stage1/training.gif" alt="A crowd of 256 G1 robots at three points of training. Before training all of them fall over within three seconds. After 100 iterations most can stand and about 50 fall. After 9,998 iterations they walk, turn, crouch and move their arms, and none falls" width="800">
-</p>
-<p align="center"><em>Learning to walk: the same 256 robots before training, after 100 iterations and after
-9,998, the last with kicks of up to 1.5 m/s. Training runs 4,096 at once and picks a fallen robot up
-again; here it stays down. The first two parts are from a short repeat of the start of
-training.</em></p>
-
-## The finding: a few centimetres decide the task
+## The finding: the walk to the table decides the task
 
 I trained GR00T the same way twice: once on demonstrations through my controller, once through
 NVIDIA's released G1 controller. Through mine it solves **67-70%** of the validation layouts;
 through NVIDIA's, **25-33%**. Repeating both trainings with a new seed gave the same gap.
 
-The difference is not in the grasping. It is in where the robot stops walking. When a scripted
-expert walks the robot to the table and GR00T does the rest, the gap disappears, and the pair
-that was far behind even comes out slightly ahead:
+Most of that gap is made before the robot reaches for anything. When a scripted expert does the
+approach and GR00T the rest, it reverses:
 
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/figures/handover-dark.png">
-  <img src="results/figures/handover-light.png" alt="Layouts solved by the models trained through this project's controller and through NVIDIA's. GR00T doing everything: 69% and 29%. The expert walks and GR00T does the rest: 87% and 94%. The expert doing everything: 96% and 95%" width="760">
+  <img src="results/figures/handover-light.png" alt="Layouts solved by the models trained through this project's controller and through NVIDIA's. GR00T doing everything: 69% and 29%. The expert walks and GR00T does the rest: 87% and 94%. The expert doing everything: 95% and 97%" width="760">
 </picture>
 </p>
 <p align="center"><em>256 layouts. Each GR00T bar is the mean of four runs (two trained models, two passes
-each), shown as dots.</em></p>
+each), shown as dots. Each expert bar is one run.</em></p>
 
 Seen from above, one dot per episode, this is where GR00T stops when it walks by itself:
 
@@ -64,15 +55,13 @@ Seen from above, one dot per episode, this is where GR00T stops when it walks by
 side. 991 episodes on the left and 1,014 on the right, of which 32 failed ones lie outside the
 picture.</em></p>
 
-- **From the right spot, both work.** Within 6 cm they solve 81% and 72% of episodes. From 10 cm
-  or more, they solve 5 of 617.
-- **They stop in different places.** The models trained through my controller stop within 6 cm in
-  80% of episodes, those trained through NVIDIA's in 27%.
-- **Fix only the walk, and the task works.** With the expert's recorded walk, the models trained
-  through NVIDIA's controller go from 25-33% to 92-96%, about what the expert itself reaches.
-  Mine go from 67-70% to 85-88%.
-- **It is not simply a worse controller.** The scripted expert does slightly *better* through
-  NVIDIA's (96.4% against 92.8%).
+- **From the right spot, both work.** Within 6 cm to either side they solve 81% and 72% of episodes; from 10 cm or
+  more, 5 of 617. Mine stop within 6 cm in 80% of episodes, NVIDIA's in 27%.
+- **Replacing the approach closes the gap.** The models trained through NVIDIA's controller go to
+  92-96%, close to the expert's 97%; mine go to 85-88%. The expert's approach fixes the stopping
+  place, hand, heading and timing together, so this doesn't single out one of them.
+- **It is not simply a worse controller.** On a larger set of 1,088 layouts the expert does slightly
+  *better* through NVIDIA's (96.4% against 92.8%).
 
 <p align="center">
   <img src="results/stage4/media/run5_wrong_stance.gif" alt="The robot stops with the blue bottle straight ahead instead of in front of its right hand, and the hand comes down on the yellow can" width="800">
@@ -80,10 +69,9 @@ picture.</em></p>
 <p align="center"><em>What the failure looks like: asked for the blue bottle, the robot stops too far to
 one side and its hand comes down on the yellow can.</em></p>
 
-**So which layer fails?** I measured every failed episode against what is normal under the
-scripted expert. Most went wrong first in GR00T's walk to the table: 71% through my controller,
-91% through NVIDIA's. No robot fell, and in that walk both controllers leave their normal range no
-more often in failures than in successes.
+**Which layer goes wrong first?** Mostly GR00T, in its walk to the table: 71% of failures through my
+controller, 91% through NVIDIA's. No robot fell. These are first warning signs, not proven causes:
+when the controller stays in the range it has under the expert, the rule points to GR00T.
 
 <p align="center">
 <picture>
@@ -94,8 +82,30 @@ more often in failures than in successes.
 <p align="center"><em>1,024 episodes per bar. The rule was fixed from the expert's runs before any failure was
 looked at.</em></p>
 
-Why the models trained through NVIDIA's controller walk up less exactly is still open. The evidence is in
-[stage 4](results/stage4/README.md) and [stage 5](results/stage5/README.md).
+Why the models trained through NVIDIA's controller walk up less exactly is still open. Evidence:
+[stage 4](results/stage4/README.md), [stage 5](results/stage5/README.md).
+
+## What domain randomization buys
+
+The final controller, trained with and without randomization, under the same scripted expert:
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/figures/conditions-dark.png">
+  <img src="results/figures/conditions-light.png" alt="Layouts solved without and with domain randomization in training, one line per training seed. 50 ms delay: from 0% to 75-82%. Slippery floor: from 43-63% to 92-93%. Normal conditions, kicks and heavier objects: two seeds rise or stay level and seed 3 falls. NVIDIA's controller: 54%, 77%, 97%, 86% and 70%" width="860">
+</picture>
+</p>
+<p align="center"><em>256 layouts per point. The rule for a claim, all three training seeds ahead, was fixed before
+any training.</em></p>
+
+- **With a 50 ms delay** in the leg and waist commands, the randomized controllers solve 211, 202 and
+  191 of 256 layouts. Without randomization all three solve **none**: the robots fall.
+- **On a slippery floor** (foot friction 0.2) they solve 238, 236 and 237, against 109, 160 and 151.
+- **Elsewhere the training seeds disagree**, so I claim nothing there.
+- **Staying up is not finishing the task.** Kicks of 0.5 m/s never made the robot fall, yet they cut
+  the expert from 90 to 18 of 96 development layouts.
+
+What each part of training does for balance: [the ablation](docs/DETAILS.md#what-each-part-of-training-buys).
 
 ## How it works
 
@@ -108,15 +118,23 @@ Why the models trained through NVIDIA's controller walk up less exactly is still
 
 1. **Controller.** A teacher learns with PPO across 4,096 simulated robots, using information a
    real robot cannot measure. A student that sees only the IMU and joint encoders then learns to
-   copy it. Six kinds of domain randomization and a curriculum make it robust.
+   copy it. Six kinds of domain randomization make it robust; a curriculum widens the commands as
+   it improves.
+
+<p align="center">
+  <img src="results/stage1/training.gif" alt="A crowd of 256 G1 robots at three points of training. Before training all of them fall over within three seconds. After 100 iterations most can stand and about 50 fall. After 9,998 iterations they walk, turn, crouch and move their arms, and none falls" width="800">
+</p>
+<p align="center"><em>Learning to walk: the same 256 robots before training, after 100 iterations and after
+9,998, the last with kicks of up to 1.5 m/s. The first two parts are from a short repeat of the start
+of training.</em></p>
 
 <p align="center">
   <img src="results/stage1/long_s2_kicks_walk_1.0.gif" alt="Kicked at 2 m/s while walking at 1 m/s" width="270">
   <img src="results/stage1/long_s2_walk_turn.gif" alt="Walking at 0.6 m/s while turning at 0.5 rad/s" width="270">
   <img src="results/stage1/long_s2_arms_walk.gif" alt="Walking while the arms move through their trained range" width="270">
 </p>
-<p align="center"><em>The controller alone, in MuJoCo, a simulator it never trained in: kicked at 2 m/s while
-walking, walking while turning, and walking while the arms move.</em></p>
+<p align="center"><em>The controller alone in MuJoCo, where it never trained: kicked at 2 m/s while walking,
+walking while turning, and walking while the arms move.</em></p>
 
 2. **Demonstrations.** A scripted expert solves the task through that controller. 2,000 of its
    episodes (17.6 hours) are rendered from the head camera with varied floors, tables and light.
@@ -133,8 +151,6 @@ walking, walking while turning, and walking while the arms move.</em></p>
 
 3. **GR00T.** Fine-tuned on 1,000 of those episodes, it sends the same commands the expert sent.
 
-## Results
-
 <p align="center">
 <picture>
   <source media="(prefers-color-scheme: dark)" srcset="results/figures/progress-dark.png">
@@ -144,64 +160,59 @@ walking, walking while turning, and walking while the arms move.</em></p>
 
 **The bug that taught me the most.** The first GR00T solved 0 of 256 layouts even though its
 predictions looked accurate offline. Each arm command was a small change from the measured
-position, so errors of about 0.02 rad added up until the arms had drifted by more than 1 rad.
-Predicting absolute arm angles instead took it to 173 of 256 (156 at the same training step, with
-nothing else changed).
+position, so tiny errors added up until the arms had drifted by more than 1 rad. Predicting
+absolute arm angles instead took it to 173 of 256 (156 at the same training step).
 
-**What makes the controller robust.** Each row trains it again with one part switched off. Kicks
-matter most: without them in training, 95% of episodes with 1 m/s kicks end in a fall. (Measured
-on an earlier version of the recipe; the final controller falls in 0.2% of those episodes.)
-
-<p align="center">
-<picture>
-  <source media="(prefers-color-scheme: dark)" srcset="results/figures/ablation-dark.png">
-  <img src="results/figures/ablation-light.png" alt="Heatmap of falls under five test conditions with each part of training switched off" width="680">
-</picture>
-</p>
-
-| Question | Answer |
-|---|---|
-| Can one GR00T drive either controller? | No. Swap the controller and it solves 0 of 256, in both directions |
-| Do twice the demonstrations help? | No gain shown at the same training length |
-| Does the controller transfer to PhysX? | Walking does (speed errors within 0.03 m/s). With 2 m/s kicks, 5% of episodes end in a fall, against 0.4% where it was trained |
+**One GR00T can't simply switch controllers.** Swapped, it solves 0 of 256, in both directions. A model
+that reads only the arm and hand joints solves 118 through mine and 37 through NVIDIA's.
 
 More numbers, plots, ablations and mistakes: **[the project in detail](docs/DETAILS.md)**.
 
 ## How it was tested
 
 - The 384 test layouts were set aside in advance, and GR00T ran on them once, after the model
-  was chosen.
-- Success rates come with 95% intervals. Controller results use three training seeds.
+  was chosen. Rates come with 95% intervals; controller results use three training seeds.
 - An audit of the MuJoCo test bench found eight faults. They were fixed and every published
   bench number was rerun, including one that got worse.
-- [70 decisions](docs/DECISIONS.md) are logged with their reasons and costs, failed ideas included.
+- [78 decisions](docs/DECISIONS.md) are logged with their reasons and costs, failed ideas included.
 
 ## Limits
 
 - Simulation only, on flat ground, with plain rendered images and five simple objects.
+- The 69.5% is one training run; the gap between the controllers rests on two runs of each.
+- The harder conditions were run with the scripted expert, not with GR00T.
+- Training seeds matter: in normal conditions my three controllers solve 242, 234 and 198 of 256.
+- With 2 m/s kicks, 5% of episodes in PhysX end in a fall, against 0.4% where it was trained.
 - The controller turns in place too slowly: 0.56-0.72 rad/s when asked for 0.8.
-- The 69.5% is one training run. The gap between the two controllers rests on two runs of each.
+
+## Check the numbers
+
+Recounts this page's main numbers from the result files. Python 3.9+, nothing to install:
+
+```bash
+git clone --depth 1 https://github.com/ApurvK032/pi-wbc.git && cd pi-wbc
+python3 scripts/check_headlines.py
+```
 
 ## Run it
 
 Training needs Linux and an NVIDIA GPU; Python 3.12 and [uv](https://docs.astral.sh/uv/).
 
 ```bash
-git clone https://github.com/ApurvK032/pi-wbc.git && cd pi-wbc
 uv sync                     # Isaac Lab 3.0 and the tools, about 3.8 GB
 scripts/fetch_menagerie.sh  # the MuJoCo G1 model
 uv run pytest
 ```
 
-Commands for every step, with run times: [reproduce](docs/DETAILS.md#reproduce).
+Commands for every step, with run times: [reproduce](docs/DETAILS.md#reproduce). The trained models
+and the dataset are not published yet.
 
 ## Status
 
 | Part | Status |
 |---|---|
-| [Controller](results/stage1/README.md) · [task and demonstrations](results/stage3/README.md) · [GR00T](results/stage4/README.md) | done |
-| [Failure study](results/stage5/README.md): the cause of every failure, and whether a more robust controller helps | in progress |
-| Human motion imitation; π0.5 as a second model | planned |
+| [Controller](results/stage1/README.md) · [task and demonstrations](results/stage3/README.md) · [GR00T](results/stage4/README.md) · [failure study](results/stage5/README.md) | done |
+| Human motion imitation; π0.5 as a second model | possible later |
 
 ## Credits
 
@@ -211,17 +222,6 @@ Built on [Isaac Lab](https://github.com/isaac-sim/IsaacLab), Newton,
 [GR00T-WholeBodyControl](https://github.com/NVlabs/GR00T-WholeBodyControl), the baseline
 controller. The robot is Unitree's. Full credits and related work are in
 [the details](docs/DETAILS.md#related-work).
-
-## Citation
-
-```bibtex
-@misc{kushwaha2026piwbc,
-  title  = {π-WBC: PPO Whole-Body Control for the Unitree G1, Trained in Isaac Lab},
-  author = {Kushwaha, Apurv},
-  year   = {2026},
-  url    = {https://github.com/ApurvK032/pi-wbc}
-}
-```
 
 ## License
 

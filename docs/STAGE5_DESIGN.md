@@ -105,6 +105,8 @@ GR00T failure is looked at):
 
 ## 6. Part D: the controller comparison
 
+**Replaced by [STAGE5_PART_D.md](STAGE5_PART_D.md) (D-071).** The text below is the first plan.
+
 **D1, under the scripted expert.** The expert reads the true state and adapts to whatever is
 under it, so there is no mismatch. Low levels: ours (three seeds), ours without randomization
 (three seeds), ours without the curriculum (three seeds), NVIDIA's. Layouts: the 256

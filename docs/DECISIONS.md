@@ -80,6 +80,14 @@ items at the [end](#open-items)):
 | [D-068](#d-068-the-gap-between-the-two-pairs-holds-on-a-second-training-run-and-where-the-robot-stands-explains-it-on-all-256-layouts-2026-12-13) | The gap between the two pairs holds on a second training run, and where the robot stands explains it on all 256 layouts | 2026-12-13 |
 | [D-069](#d-069-given-the-experts-walk-up-the-gap-between-the-two-pairs-is-gone-and-slightly-reversed-on-all-256-layouts-2026-12-23) | Given the expert's walk-up, the gap between the two pairs is gone, and slightly reversed, on all 256 layouts | 2026-12-23 |
 | [D-070](#d-070-most-failures-start-in-gr00ts-walk-to-the-table-no-robot-fell-and-the-controller-mostly-behaves-as-it-does-under-the-expert-2026-12-23) | Most failures start in GR00T's walk to the table; no robot fell, and the controller mostly behaves as it does under the expert | 2026-12-23 |
+| [D-071](#d-071-part-ds-plan-is-accepted-with-a-fair-partner-for-the-controller-without-randomization-2026-12-23) | Part D's plan is accepted, with a fair partner for the controller without randomization | 2026-12-23 |
+| [D-072](#d-072-a-second-round-of-part-ds-levels-and-a-pilot-of-the-fair-pair-2026-12-23) | A second round of part D's levels, and a pilot of the fair pair | 2026-12-23 |
+| [D-073](#d-073-part-ds-levels-and-the-ablation-recipe-drops-out-of-the-harder-conditions-2026-12-23) | Part D's levels, and the ablation recipe drops out of the harder conditions | 2026-12-23 |
+| [D-074](#d-074-train-the-final-recipe-without-randomization-as-part-ds-fair-pair-2026-12-23) | Train the final recipe without randomization, as part D's fair pair | 2026-12-23 |
+| [D-075](#d-075-the-main-tests-first-results-and-a-test-of-a-larger-smallest-turn-2026-12-24) | The main test's first results, and a test of a larger smallest turn | 2026-12-24 |
+| [D-076](#d-076-why-our-robots-arm-pushes-other-objects-as-it-withdraws-2026-12-24) | Why our robot's arm pushes other objects as it withdraws | 2026-12-24 |
+| [D-077](#d-077-the-main-test-is-run-again-with-the-larger-smallest-turn-2026-12-24) | The main test is run again with the larger smallest turn | 2026-12-24 |
+| [D-078](#d-078-randomization-decides-the-task-under-delay-and-on-a-slippery-floor-not-elsewhere-2026-12-26) | Randomization decides the task under delay and on a slippery floor, not elsewhere | 2026-12-26 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2373,6 +2381,318 @@ items at the [end](#open-items)):
     not predicted.
   - The clip of each kind of failure that the design asks for is not made.
   Files: [results/stage5/failures/](../results/stage5/failures/).
+
+## D-071: Part D's plan is accepted, with a fair partner for the controller without randomization (2026-12-23)
+
+- **What:** [STAGE5_PART_D.md](STAGE5_PART_D.md) replaces section 6 of the stage 5 design. The
+  scripted expert runs through ten controllers in normal conditions and four harder ones (kicks, a
+  slippery floor, a delay, heavier objects) on the 256 validation layouts; GR00T's four models run
+  in the two conditions that cost the expert most. The rules for choosing the levels, for what may
+  be claimed and for what "tests the grip" means are in the plan and in
+  [scripts/condition_levels.py](../scripts/condition_levels.py), written before any run.
+  - **A fair partner.** The design compared our final controller with the ones trained without
+    randomization. They also differ in training length, command ranges, a reward and the history
+    they see (D-022, D-024, D-026, D-028). The partner is now the student of the ablation's own
+    recipe with all randomization on (D-021), three training seeds against three.
+  - **Dropped:** the ideal body, the ablated controllers under GR00T, the controllers trained
+    without the curriculum, and a second level of each condition on the validation layouts.
+  - **Added while writing the code, before any run:** the development layouts are also run in normal
+    conditions, which the grip rule needs; and harder levels are tried if the hardest candidate
+    still leaves more than 85%.
+- **How the conditions apply** ([conditions.py](../src/pi_wbc/stage3/conditions.py)): kicks come
+  from the layout's seed, the same for every controller. Only the feet's friction is lowered, since
+  stage 1's setting would also make the hands slippery. The delay of the leg and waist targets can
+  now be longer than one control step ([delay.py](../src/pi_wbc/delay.py)); with stand-ins for Isaac
+  Lab it gives exactly stage 1's targets at 5 to 20 ms.
+  [check_conditions.py](../scripts/check_conditions.py) reads each part back in the running
+  simulation, and the job stops if one does not apply.
+- **Why:** D-070 found the controller rarely at fault in normal conditions. Whether a more robust
+  one matters can only show where conditions are harder.
+- **Cost:** about 19-23 h of a GPU. Without randomization the ablation's teachers reached the full
+  command ranges, with it 0.80 to 0.85 of them, so that pair still differs in more than one way. A
+  controller that is slower gets more kicks per episode.
+
+## D-072: A second round of part D's levels, and a pilot of the fair pair (2026-12-23)
+
+- **What:** before step 2, seven more levels run on development layouts 50000-50095 through our
+  final controller (seed 1) and NVIDIA's: kicks of 0.2, 0.3 and 0.4 m/s, friction 0.15, a delay of
+  50 ms, object masses x6 and x8. D-071's rule then chooses among all levels, and there is no third
+  round: a condition whose hardest level still leaves more than 85% keeps that level. The six controllers of the ablation recipe run on the
+  same layouts in normal conditions. If neither three averages at least 50%, the fair pair is run in
+  step 2 in normal conditions only.
+- **Why:** the first round, success of the expert on 96 layouts (shared judge):
+
+  | Condition | Ours, final (seed 1) | NVIDIA's | Mean |
+  |---|---:|---:|---:|
+  | normal | 90 | 95 | 96% |
+  | kick 0.5 / 1.0 / 1.5 m/s | 18 / 0 / 0 | 9 / 0 / 0 | 14 / 0 / 0% |
+  | friction 0.4 / 0.2 / 0.1 | 90 / 92 / 80 | 95 / 80 / 0 | 96 / 90 / 42% |
+  | delay 20 / 40 / 60 ms | 90 / 88 / 55 | 94 / 83 / 6 | 96 / 89 / 32% |
+  | mass x2 / x3 / x4 | 91 / 93 / 90 | 96 / 95 / 95 | 97 / 98 / 96% |
+
+  No kick level is usable, and D-071 only foresaw levels that are too mild. For friction and delay
+  the rule would keep 0.2 and 40 ms, near the top, where controllers can hardly differ; one level
+  in between is tried for each. Kicks rarely made a robot fall (at 0.5 m/s none did): the task
+  failed by pushed objects, missed grasps and running out of time.
+- **Checks passed:** each condition was read back in the running simulation. In normal conditions on
+  the 256 validation layouts the changed code gives 243 through ours (245 before) and 249 through
+  NVIDIA's (243 before). A controller trained without randomization (seed 2) loads, but solved 3 of
+  8 layouts in normal conditions, with 2 falls: too few to judge, hence the pilot.
+- **Cost:** 20 runs, about 2 h of a GPU. The friction and delay levels were added after seeing the
+  first round, which D-071's rule did not ask for. The choice still uses only our final controller
+  and NVIDIA's, never the fair pair, so it can't favour an answer to question 1.
+
+## D-073: Part D's levels, and the ablation recipe drops out of the harder conditions (2026-12-23)
+
+- **What:** the main test runs in kicks of 0.2 m/s, friction 0.2 under the feet, a delay of 50 ms and
+  object masses x6. The six controllers of the ablation recipe run in normal conditions only. That
+  leaves 26 runs instead of 50: our final controller (three training seeds) and NVIDIA's in five
+  conditions, the six others in one.
+- **Levels:** success of the expert on the 96 development layouts (shared judge). The rule of D-071
+  keeps the level whose mean is closest to 70%:
+
+  | Condition | Ours, final (seed 1) | NVIDIA's | Mean | |
+  |---|---:|---:|---:|---|
+  | kick 0.2 / 0.3 / 0.4 m/s | 83 / 51 / 30 | 85 / 33 / 29 | 88 / 44 / 31% | 0.2 kept |
+  | friction 0.2 / 0.15 / 0.1 | 92 / 91 / 80 | 80 / 1 / 0 | 90 / 48 / 42% | 0.2 kept |
+  | delay 40 / 50 / 60 ms | 88 / 80 / 55 | 83 / 57 / 6 | 89 / 71 / 32% | 50 kept |
+  | mass x4 / x6 / x8 | 90 / 67 / 40 | 95 / 71 / 42 | 96 / 72 / 43% | x6 kept |
+
+  Heavier objects go on: missed grasps and drops are 70% of the failures added through ours, but 38%
+  through NVIDIA's, and the rule for "tests the grip" asks for over half through both.
+- **The pilot:** success of the ablation recipe's controllers on the same layouts in normal
+  conditions, training seeds 1 / 2 / 3:
+
+  | | Solved, of 96 | Mean |
+  |---|---:|---:|
+  | all randomization on | 76 / 1 / 61 | 48% |
+  | no randomization | 42 / 39 / 3 | 29% |
+
+  Neither reaches the 50% of D-072, so that recipe is judged unable to do this task. It is a near
+  miss for the first row, and the rule is kept because it was fixed before the runs. Each row has one
+  training seed that solves almost nothing, so a difference between the rows would mostly show which
+  seeds failed.
+- **Consequence:** question 1 can't be answered with these controllers. The main test still compares
+  our final controller with NVIDIA's, but those differ in far more than randomization. A pair that
+  could answer it is the final recipe (D-022, D-024, D-026, D-028) trained again without
+  randomization; whether to train it is open.
+- **Cost:** kicks and friction were kept at 88% and 90%, where there is less room for a difference
+  than at 70%. On friction 0.15 and 0.1 the two controllers are far apart (91 against 1, 80 against
+  0 of 96); this is one training seed on development layouts, to be reported as such.
+
+## D-074: Train the final recipe without randomization, as part D's fair pair (2026-12-23)
+
+- **What:** the final controller's recipe (D-022, D-024, D-026, D-028) is trained again with all six
+  randomization groups off, training seeds 1, 2 and 3
+  ([final_recipe_plain.sbatch](../msi/jobs/final_recipe_plain.sbatch)). Each controller is the
+  partner of the final controller of the same seed. All three run on the 256 validation layouts in
+  normal conditions and the four harder ones of D-073.
+- **Rules, fixed before any training:**
+  - D-071's rule for a claim stays: only where all three randomized seeds beat their partners in
+    that condition, by the shared judge's success.
+  - All three seeds run in all five conditions, whatever they do in normal conditions, and no seed
+    is replaced. Each uses its last checkpoint.
+  - If the randomized three also beat their partners in normal conditions, a lead in a harder
+    condition is not called robustness by itself: each controller's loss against its own normal
+    result is reported beside it.
+- **Why:** question 1 of part D has no other answer. The ablation recipe can't do the task (D-073),
+  and NVIDIA's controller differs from ours in far more than randomization. This pair is also
+  cleaner than the ablation's: both teachers train 7000 iterations at the full command ranges, where
+  the ablation's stopped at 0.80-0.85 with randomization and 1.0 without.
+- **How sameness is checked:** just after each stage starts, the job compares the settings Isaac Lab
+  saved with the final controller's of the same seed and stops if anything but the randomization
+  differs ([compare_params.py](../scripts/compare_params.py)).
+- **What still differs:** in the first 3000 iterations the curriculum sets the level, so without
+  randomization it is likely to rise sooner. The final seeds 1 and 2 began on the workstation, and
+  seed 1's teacher was resumed after a crash. The levels of D-073 were chosen with the final seed 1,
+  one of the six controllers compared, on other layouts.
+- **Cost:** about 10 h on an L40S for the three seeds (3 h 10 min each), then 15 runs of the expert,
+  about 3 h.
+
+## D-075: The main test's first results, and a test of a larger smallest turn (2026-12-24)
+
+- **What:** the scripted expert's smallest turn command, 0.15 rad/s, is tried at 0.3 on the 96
+  development layouts, because our controller of training seed 3 mostly fails the task at 0.15. The
+  rule below says whether the main test is run again with it.
+- **The main test at 0.15 rad/s** (jobs 11065767 and 11065768; solved of the 256 validation layouts,
+  shared judge). These results stay on record whatever the test shows.
+
+  | | Normal | Kicks 0.2 m/s | Friction 0.2 | Delay 50 ms | Masses x6 |
+  |---|---:|---:|---:|---:|---:|
+  | Ours, final, seed 1 | 243 | 204 | 243 | 205 | 188 |
+  | Ours, final, seed 2 | 222 | 209 | 235 | 195 | 187 |
+  | Ours, final, seed 3 | 56 | 68 | 28 | 193 | 37 |
+  | NVIDIA's | 249 | 219 | 205 | 142 | 183 |
+
+  Seeds 1 and 2 beat NVIDIA's on the slippery floor (+15 and +12 points) and with the delay (+25 and
+  +21; exact paired tests, all p < 0.001). With kicks and heavier objects no difference is shown. In
+  normal conditions seed 2 is 11 points behind (p < 0.001). The ablation recipe's controllers solve
+  197 / 2 / 171 with all randomization and 97 / 116 / 5 with none, as in the pilot (D-073).
+- **Why seed 3 fails:** it times out on the last small steps at the table, leaning (`align_obj`): 189
+  times in normal conditions, 167 with kicks, 228 on the slippery floor, 194 with heavier objects
+  and never with the delay. The same steps were repeated in MuJoCo with the exported controllers (a
+  one-off script, not in the repository; 48 trials each). Leaning, seed 3 does not turn right when
+  asked for 0.15 rad/s, so it stays about 0.11 rad off, outside the expert's 0.05:
+
+  | Reached the stance, leaning | 0.15 rad/s | 0.3 rad/s |
+  |---|---:|---:|
+  | seed 3 | 22 of 48 | 48 of 48 |
+  | seed 3, 50 ms delay | 48 of 48 | 48 of 48 |
+  | seeds 1 and 2 | 48 of 48 | 48 of 48 |
+
+  Stage 1's tests had no small turn while leaning, so they could not show this. Isaac Lab's files
+  don't hold the heading, so there only the phase is confirmed.
+- **Why change the expert:** 0.15 rad/s is inside what the controller was trained on, so the fault is
+  seed 3's and is reported as such. But a robot that waits in front of the table says nothing about
+  kicks or friction, and with seed 3 stuck D-074's rule (all three seeds) could hardly support a
+  claim, whatever randomization does.
+- **The test** ([small_turn.sbatch](../msi/jobs/small_turn.sbatch)): normal conditions and the 50 ms
+  delay, where a faster turn is most likely to overshoot; our three seeds and NVIDIA's.
+- **The rule, fixed before any run** ([small_turn.py](../scripts/small_turn.py)). 0.3 rad/s passes if
+  - seed 3 solves at least 72 of 96 (75%) in normal conditions, and
+  - no controller loses more than 5 layouts in normal conditions or 10 with the delay, where results
+    vary more.
+- **If it passes:** the main test is run again at 0.3 rad/s for every controller in every condition,
+  and D-074's pair is compared at 0.3 only. The conditions' levels stay. GR00T is untouched: its
+  demonstrations and its evaluation used 0.15, so its losses are set beside the expert's at 0.15,
+  through seed 1 and NVIDIA's.
+- **If it fails:** 0.15 stays everywhere and seed 3 counts as it is. No other value is tried.
+- **Cost:** about an hour of GPU time, then about 5 h to repeat the main test. The change was prompted
+  by results on the validation layouts, so the second main test is not a first look at them.
+
+## D-076: Why our robot's arm pushes other objects as it withdraws (2026-12-24)
+
+- **What:** part D's step 4 has its cause. The scripted expert's withdrawal has a flaw that shows
+  with either controller; the way our robot stands at the bin is what turns it into pushes.
+- **Where:** every push is on a layout where the hand reaches across the body to the far bin: 45 of
+  the 523 objects placed there through our controller and 4 of 521 through NVIDIA's. At the near bin
+  there is none in 534 and 532.
+- **The flaw:** the expert pulls the hand back to a point the arm cannot reach from there. The arm
+  runs into its joint limits and flips over about 1.2 s into the withdrawal, in all 511 far-bin
+  layouts placed through both controllers, and the hand swings over the other objects.
+- **The difference:** our robot stands turned 0.09 rad away from the working hand (median), NVIDIA's
+  0.12 rad the other way; the expert accepts 0.08 rad on either side when it lines up. The expert
+  plans the release point from the heading, so ours lets go 5 cm further across, and its arm flips
+  with the hand 4 cm further over the table. Of our 45 pushes, 30 are in the third of the layouts
+  where the robot is turned furthest that way, and 4 in the opposite third.
+- **The test** ([withdrawal.py](../scripts/withdrawal.py)): the withdrawal is computed again on the
+  recorded body motion, with parts of that motion taken from the other controller's recording of the
+  same layout. Layouts out of 511 where the hand touches another object:
+
+  | Taken from the other controller | Ours | NVIDIA's |
+  |---|---:|---:|
+  | nothing | 66 | 5 |
+  | pelvis position | 74 | 7 |
+  | heading | 31 | 13 |
+  | release point | 34 | 9 |
+  | pelvis tilt and waist | 25 | 6 |
+  | heading and release point | 8 | 46 |
+  | all four | 3 | 69 |
+
+  Heading and release point together move the touches in both directions. Tilt and waist alone also
+  cut ours by more than half, but add almost nothing to NVIDIA's.
+- **How firm this is:**
+  - The idea came from looking at the first 110 layouts. On the 401 others it holds: 50 touches
+    become 6 for ours, and 5 become 34 for NVIDIA's.
+  - The replay has no forces and no reaction of the body. It touches something in 29 of our 45
+    pushed episodes, and in 37 of the 466 clean ones: it explains the rate, not each episode.
+  - The arm follows its targets with one lag setting, chosen on clean recordings. Two others (16
+    rad/s with damping 0.9, 24 with 1.2; 150 layouts) change the counts (28 and 25 touches against
+    18) but not the pattern (4 and 2 after the swap, against 2).
+  - Why each controller settles on its side of the heading tolerance was not looked into.
+- **What it means:** stage 3's gap between the controllers (92.8% against 96.4%, D-046) is mostly
+  this meeting of the expert's withdrawal with a small heading offset, not a loss of balance.
+  GR00T learned from these demonstrations, and through our controller its pushes after the expert's
+  walk come in the same phase (D-070); its runs were not replayed.
+- **Not done:** no fix was tried. Bringing the hand back along a path the arm can reach is the
+  obvious one, but it needs new demonstrations and training, which part D leaves out.
+- **Cost:** no GPU time; 0.85 GB of recordings copied and 2.5 minutes on a laptop.
+
+## D-077: The main test is run again with the larger smallest turn (2026-12-24)
+
+- **What:** 0.3 rad/s passed D-075's rule, so the main test is run again with it, and D-074's pair
+  will be compared at 0.3 only.
+- **The test** (job 11103454; solved of the 96 development layouts, shared judge):
+
+  | | Normal, 0.15 | Normal, 0.3 | Delay 50 ms, 0.15 | Delay 50 ms, 0.3 |
+  |---|---:|---:|---:|---:|
+  | Ours, final, seed 1 | 90 | 90 | 80 | 78 |
+  | Ours, final, seed 2 | 87 | 86 | 69 | 74 |
+  | Ours, final, seed 3 | 18 | **76** | 79 | 75 |
+  | NVIDIA's | 95 | 95 | 57 | 62 |
+
+  Seed 3 needed 72 and solves 76; its time-outs on the last small steps go from 76 to 0. The largest
+  loss elsewhere is 4 layouts (seed 3 with the delay), where 10 were allowed.
+- **What it does not show:** that seed 3 is now as good as the others. It is still 10 and 14 layouts
+  behind them in normal conditions, 11 of its 20 failures being other objects pushed. With the delay
+  each controller solves 11 to 23 layouts at one setting and not at the other, in both directions,
+  so small changes there mean nothing.
+- **What runs** ([condition_grid.sbatch](../msi/jobs/condition_grid.sbatch)): our three seeds and
+  NVIDIA's in the five conditions, 20 runs of 256. The results go to a new folder; those at 0.15
+  stay (D-075).
+- **Left out:** the six controllers of the ablation recipe. They left the harder conditions at
+  D-073, and D-074's pair has taken over their question. Their normal results stay at 0.15 and are
+  not set beside results at 0.3.
+- **Cost:** about 5 h of GPU time on an A40, in two jobs.
+
+## D-078: Randomization decides the task under delay and on a slippery floor, not elsewhere (2026-12-26)
+
+- **What:** part D's first question is answered, and part D ends here. With the scripted expert,
+  training with domain randomization raised task success on all three training seeds at a 50 ms delay
+  of the leg and waist commands and at foot friction 0.2. In normal conditions, with kicks and with
+  heavier objects the seeds disagree, so nothing is claimed there.
+- **The result** (jobs 11154511, 11154512, 11154532, 11154534 and 11154536, all at commit 292bb14;
+  solved of the 256 validation layouts, shared judge, with randomization / without):
+
+  | | Seed 1 | Seed 2 | Seed 3 | All three ahead (D-074) | NVIDIA's |
+  |---|---:|---:|---:|---|---:|
+  | Normal | 242 / 220 | 234 / 169 | 198 / 240 | no | 249 |
+  | Kicks 0.2 m/s | 206 / 191 | 213 / 172 | 188 / 229 | no | 221 |
+  | **Foot friction 0.2** | **238 / 109** | **236 / 160** | **237 / 151** | **yes** | 198 |
+  | **Delay 50 ms** | **211 / 0** | **202 / 0** | **191 / 0** | **yes** | 138 |
+  | Object masses x6 | 176 / 179 | 184 / 110 | 118 / 203 | no | 180 |
+
+  In the two conditions that pass, each seed's exact paired test gives p < 1e-15. Randomization isn't
+  ahead on all three seeds in normal conditions, so D-074's reservation doesn't apply.
+- **How they fail without it:** they fall. Falls of 256, with / without, seeds 1 to 3: delay 0 / 220,
+  1 / 208 and 9 / 196; friction 0 / 78, 0 / 67 and 0 / 88. Our controllers met delays of at most 20 ms
+  in training and still cope with 50.
+- **Loss from each controller's own normal result** (with / without): delay 31 / 220, 32 / 169 and
+  7 / 240 layouts; friction 4 / 111, -2 / 9 and -39 / 89.
+- **What to be careful with:**
+  - Seed 2's lead on the slippery floor, 76 layouts, is mostly there in normal conditions already
+    (65). Its partner's falls do go from 4 to 67, but its time-outs go from 33 to 2, so its total hardly
+    moves.
+  - Randomization is one package of six groups here. Nothing says which group does it.
+  - Training seed 3 is worse with randomization in the other three conditions (by 42, 41 and 85
+    layouts), mostly through other objects pushed. Three seeds can't say how common that is.
+  - This is the second main test on these layouts. The first, at the expert's old smallest turn, had
+    seed 3 stuck, and that prompted the change (D-075, D-077). It took seed 3 from 56 to 198 in normal
+    conditions. Of the 15 results of seeds 1 and 2 and NVIDIA's, one moved with p < 0.05 (seed 2,
+    normal: 222 to 234, p = 0.017).
+- **Against NVIDIA's controller:** all three of our seeds solve more on the slippery floor (+38 to +40
+  layouts) and with the delay (+53 to +73), all p < 1e-4. In normal conditions NVIDIA's leads two of
+  them (by 15 and 51 layouts), and seed 3 also trails with kicks and heavier objects.
+- **Step 3, GR00T in the harder conditions, is dropped.** Neither pair of GR00T models uses the
+  controllers trained without randomization, so it could not show what randomization does under GR00T.
+  The pair on NVIDIA's controller solves 25-33% in normal conditions, which leaves little to lose. The
+  second question of part D stays open: every result here is the scripted expert's.
+- **The expert reference beside GR00T is now a live pair.** The hand-over test (D-069) set our models
+  beside 245 of 256, a rescoring of stage 3's recordings that misses the push in four of them (241 by
+  the expert's own label). Part D ran both controllers live on the same layouts at the turn setting
+  GR00T's runs use: 243 through ours, 249 through NVIDIA's. The front page and its chart use these.
+  - Our pair after the expert's walk-up stays below the expert, by 18 to 26 layouts (p < 0.01 in all
+    four passes).
+  - NVIDIA's expert now has two live runs, 243 (D-069) and 249. Of the eight comparisons, its pair's
+    four passes against both, one gives p < 0.05 unadjusted (run 7, pass 1, against 249: 236,
+    p = 0.011). "Close to the expert" is what can be said, not "the same".
+  - The failure table keeps its limits: they come from the recordings themselves (D-070).
+- **Files:** every layout's label for the 55 runs, with commit, versions and GPU
+  ([labels.json](../results/stage5/conditions/labels.json)), the comparison
+  ([main_test.json](../results/stage5/conditions/main_test.json),
+  [script](../scripts/main_test.py), written before the results were seen).
+- **Cost:** 14 h 50 min of GPU time for the three trainings and 6 h 36 min for the 35 runs, on A40s and
+  L40S.
 
 ## Open items
 

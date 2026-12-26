@@ -65,6 +65,12 @@ parser.add_argument("--nvidia-policy-dir", type=Path, default=Path("third_party/
 parser.add_argument("--run", type=Path, default=Path(RUN), help="controller run folder")
 parser.add_argument("--out", type=Path, required=True)
 parser.add_argument(
+    "--condition",
+    default="normal",
+    help="a harder condition (pi_wbc.stage3.conditions), e.g. kick-1.0, floor-0.2, delay-40, "
+    "mass-3, or several joined by +",
+)
+parser.add_argument(
     "--dump",
     type=Path,
     default=None,
@@ -142,6 +148,7 @@ from isaaclab_tasks.utils import resolve_task_config  # noqa: E402
 import pi_wbc.tasks  # noqa: E402, F401
 from pi_wbc import provenance  # noqa: E402
 from pi_wbc.stage3 import appearance as A  # noqa: E402
+from pi_wbc.stage3 import conditions as C  # noqa: E402
 from pi_wbc.stage3 import export as E  # noqa: E402
 from pi_wbc.stage3 import layout as L  # noqa: E402
 from pi_wbc.stage3.judge import Judge, JudgeParams  # noqa: E402
@@ -310,6 +317,8 @@ def main() -> None:
     agent_cfg = handle_deprecated_rsl_rl_cfg(agent_cfg, check_rsl_rl_version())
     n = min(args.num_envs, len(seeds_all))
     env_cfg.scene.num_envs = n
+    condition = C.parse(args.condition)
+    C.set_config(env_cfg, condition)
     A.add_look_assets(env_cfg.scene)
     # rendered only when asked (the scene updates sensors lazily); a long update period would
     # leave every environment "up to date" and force_recompute would then render nothing
@@ -337,6 +346,7 @@ def main() -> None:
         base = venv.unwrapped
         dev = base.device
         hl = HighLevel(env)
+        applied = C.Applied(base, condition)
         nv = None
         if args.low_level == "nvidia":
             from pi_wbc.stage3.nvidia_wbc import NvidiaLowLevel
@@ -384,9 +394,10 @@ def main() -> None:
             seeds = seeds_all[start : start + n]
             m = len(seeds)
             seeds_p = seeds + [seeds[0]] * (n - m)
-            lays = [L.sample(s) for s in seeds_p]
+            lays = [C.sample(s, condition) for s in seeds_p]
             base.pick_place_layouts = lays
             base.reset()
+            applied.reset(seeds_p)
             hl.reset(list(range(n)))
             if nv is not None:
                 nv.reset()
@@ -510,6 +521,7 @@ def main() -> None:
                             )
                         hl.velocity[:] = velocity
                         hl.apply()
+                        applied.before_step(k * FRAME_STEP + sub)
                         obs, _, _, _ = venv.step(controller(obs) if nv is None else nv.act())
                         t += CONTROL_DT
                         scene = scene_state()
@@ -556,6 +568,7 @@ def main() -> None:
             "between": args.between,
             "server": None if args.policy == "replay" else f"{args.host}:{args.port}",
             "controller_run": str(args.run), "low_level": args.low_level,
+            "condition": {"name": args.condition, **vars(condition)},
             "execute_frames": args.execute, "arm_hold": args.arm_hold, "vel_scale": vel_scale,
             "state_shift": None if state_shift is None else state_shift.tolist(),
             "approach_recordings": None if approach is None else str(args.approach_recordings),

@@ -80,6 +80,22 @@ parser.add_argument(
 )
 parser.add_argument("--nvidia-policy-dir", type=Path, default=Path("third_party/gr00t_wbc/policy"))
 parser.add_argument("--out", type=Path, required=True)
+parser.add_argument(
+    "--condition",
+    default="normal",
+    help="a harder condition (pi_wbc.stage3.conditions), e.g. kick-1.0, floor-0.2, delay-40, "
+    "mass-3, or several joined by +",
+)
+parser.add_argument("--checkpoint", default="model_2999.pt", help="file in the run folder")
+parser.add_argument(
+    "--history", type=int, default=25, help="past steps the controller sees (stage 1's ablation: 6)"
+)
+parser.add_argument(
+    "--min-turn",
+    type=float,
+    default=None,
+    help="the expert's smallest turn command in rad/s (default: NavParams.min_turn; D-075)",
+)
 add_launcher_args(parser)
 args, overrides = parser.parse_known_args()
 
@@ -99,8 +115,9 @@ from isaaclab_tasks.utils import resolve_task_config  # noqa: E402
 
 import pi_wbc.tasks  # noqa: E402, F401
 from pi_wbc import provenance  # noqa: E402
+from pi_wbc.stage3 import conditions as C  # noqa: E402
 from pi_wbc.stage3 import layout as L  # noqa: E402
-from pi_wbc.stage3.expert import PHASES, Expert, ExpertParams  # noqa: E402
+from pi_wbc.stage3.expert import PHASES, Expert, ExpertParams, with_min_turn  # noqa: E402
 from pi_wbc.stage3.judge import Judge, JudgeParams  # noqa: E402
 from pi_wbc.stats import wilson_interval  # noqa: E402
 from pi_wbc.tasks.g1_pick_place import HighLevel  # noqa: E402
@@ -193,6 +210,9 @@ def main() -> None:
         args.episodes = len(seed_list)
     n = min(args.num_envs, args.episodes)
     env_cfg.scene.num_envs = n
+    condition = C.parse(args.condition)
+    C.set_config(env_cfg, condition)
+    env_cfg.observations.policy.history_length = args.history
     if args.gif is not None or args.fail_gifs is not None:
         cam = "herd" if args.herd else args.cam
         env_cfg.scene.debug_cam = side_camera(small=args.fail_gifs is not None, cam=cam)
@@ -202,10 +222,11 @@ def main() -> None:
         env = gym.make(TASK, cfg=env_cfg)
         venv = RslRlVecEnvWrapper(env, clip_actions=agent_cfg.clip_actions)
         runner = create_rsl_rl_runner(venv, agent_cfg)
-        runner.load(str((args.run / "model_2999.pt").resolve()))
+        runner.load(str((args.run / args.checkpoint).resolve()))
         policy = runner.get_inference_policy(device=venv.unwrapped.device)
         base = venv.unwrapped
         hl = HighLevel(env)
+        applied = C.Applied(base, condition)
         params = {}
         for item in args.param:
             name, _, value = item.partition("=")
@@ -216,6 +237,8 @@ def main() -> None:
             else:
                 params[name] = float(value)
         expert_params = dataclasses.replace(ExpertParams(), **params)
+        if args.min_turn is not None:
+            expert_params = with_min_turn(expert_params, args.min_turn)
         expert = Expert(env, hl, args.run / "exported", expert_params)
         nv = None
         if args.low_level == "nvidia":
@@ -227,6 +250,7 @@ def main() -> None:
             from pi_wbc.stage3.recorder import EpisodeRecorder
 
             run_info = {"controller_run": str(args.run),
+                        "condition": args.condition,
                         "expert_params": dataclasses.asdict(expert_params)}  # fmt: skip
             if nv is not None:
                 run_info["low_level"] = {"name": "nvidia", "policy_commit": nv.policy_commit,
@@ -258,8 +282,9 @@ def main() -> None:
             else:
                 seeds = [seed + i for i in range(n)]
             seed += n
-            base.pick_place_layouts = [L.sample(s) for s in seeds]
+            base.pick_place_layouts = [C.sample(s, condition) for s in seeds]
             base.reset()
+            applied.reset(seeds)
             if args.herd and not results:
                 aim_herd_camera(base, [float(v) for v in args.herd_eye.split(",")],
                                 [float(v) for v in args.herd_target.split(",")])  # fmt: skip
@@ -282,6 +307,7 @@ def main() -> None:
                     hl.apply()
                     if rec is not None:  # this step's state and the commands applied to it
                         rec.record(in_batch & ~expert.finished())
+                    applied.before_step(k)
                     obs, _, _, _ = venv.step(policy(obs) if nv is None else nv.act())
                     sim_steps += 1
                     judge.step((k + 1) * dt, *state())
@@ -336,6 +362,8 @@ def main() -> None:
         args.out.parent.mkdir(parents=True, exist_ok=True)
         provenance.save_json(args.out, {
             "controller_run": str(args.run), "low_level": args.low_level,
+            "checkpoint": args.checkpoint, "history": args.history,
+            "condition": {"name": args.condition, **vars(condition)},
             "nvidia_policy_commit": None if nv is None else nv.policy_commit,
             "first_seed": args.first_seed,
             "episodes": len(results), "success": ok, "success_ci95": [lo, hi],

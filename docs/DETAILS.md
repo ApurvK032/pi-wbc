@@ -50,9 +50,11 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
 > GR00T, trained the same way on demonstrations through NVIDIA's controller, solves 65 of 256
 > through NVIDIA's and none through ours; on the 32 layouts examined its failures are in the
 > walk up to the table, and after the expert's walk-up it solves 30 of them. Stage 5, the
-> failure study, is under way: a second training run of each model gives the same gap (67-70%
-> against 25-33% of the 256 validation layouts), and where the robot stands when it starts to
-> reach explains it. π0.5, a second VLA, is left for the end ([roadmap](#roadmap)).
+> failure study: a second training run of each model gives the same gap (67-70% against 25-33% of
+> the 256 validation layouts), and replacing the approach to the table reverses it. Under the
+> scripted expert, domain randomization raises task success on all three training seeds with a 50 ms
+> delay and on a slippery floor; elsewhere the seeds disagree. π0.5, a second VLA, is optional
+> ([roadmap](#roadmap)).
 
 **Contents:** [Highlights](#highlights) · [The project](#the-project) ·
 [How it works](#how-it-works) · [Results](#results) ·
@@ -74,7 +76,9 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
 - **Robustness that is measured, not assumed.** Six domain-randomization groups and a curriculum.
   An ablation switches each one off in turn, on three training seeds, and measures what it buys:
   without kicks in training, 95% of episodes with 1 m/s kicks end in a fall; without any
-  randomization, sensor noise alone floors the robot in 31% of episodes.
+  randomization, sensor noise alone floors the robot in 31% of episodes. In the whole task, under
+  the scripted expert, the final recipe solves 191-211 of 256 layouts with a 50 ms delay and
+  236-238 on a slippery floor; trained without randomization, none and 109-160 (D-078).
 - **A pick-and-place task with data a VLA can train on** ([stage 3](../results/stage3/README.md)).
   A scripted expert, sending only the commands a VLA will send, succeeds on 364 of 384 unused
   test layouts (94.8%, 95% CI 92.1-96.6%). 2,000 of its episodes (and 241 for validation) are
@@ -125,7 +129,7 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
   (the VLA runs of stage 4 are one seed each), development
   seeds for choices and frozen test seeds reported in full for every candidate recipe (one
   problem first seen there led to D-024), 95% Wilson intervals, and result files stamped with
-  their commit, code hash, package versions and GPU. 70 decisions are logged with what each one
+  their commit, code hash, package versions and GPU. 78 decisions are logged with what each one
   cost.
 - **Debugged in the open.** Four problems were found and fixed on the way (slow walking, falls at
   full arm ranges, too short a history, lost turning), each traced to its cause with an
@@ -367,8 +371,10 @@ instructions name them.</em></p>
 
 - **Our controller against NVIDIA's.** Under the same commands, the expert succeeds more often
   through NVIDIA's Decoupled WBC (96.4% against 92.8%, paired p = 3.5e-5). Nearly all of the
-  gap is other objects pushed while our robot withdraws its arm from the bin (left); why is a
-  stage 5 lead.
+  gap is other objects pushed while our robot withdraws its arm from the bin (left). Stage 5
+  found why: the expert's withdrawal makes the arm flip over, and our robot stands turned so that
+  the hand is still over the table when it does
+  ([D-076](DECISIONS.md#d-076-why-our-robots-arm-pushes-other-objects-as-it-withdraws-2026-12-24)).
 - **The command rate matters.** Replaying the expert's commands open loop, holding each for
   two control steps (a 25 Hz stream) costs 21-25 points with either controller (right), so the
   datasets also come at 50 frames per second, the rate of NVIDIA's own G1 data.
@@ -532,6 +538,9 @@ docstring; times on the RTX 4070):
 - **Turning in place falls short.** Asked for 0.8 rad/s, the students turn at 0.56-0.72 rad/s
   in MuJoCo (0.57-0.70 in Isaac Lab); every seed misses the design's 0.2 rad/s turn-error
   target, by 0.01-0.09 rad/s (D-029, D-040).
+- **Harder conditions were tested with the scripted expert only.** GR00T was not run with delay,
+  kicks, a slippery floor or heavier objects, and kicks of 0.5 m/s already leave the expert 18 of 96
+  layouts (90 without), without a fall (D-072, D-078).
 - **Hard kicks depend on the engine.** At 2 m/s, 5% of episodes on PhysX end in a fall against
   0.4% on Newton: the controller's push recovery is partly tuned to its training physics.
 - **The arms are position-controlled.** They follow joint targets; there is no wrist-pose or
@@ -560,10 +569,10 @@ docstring; times on the RTX 4070):
 |---|---|---|
 | 0 | Setup: Isaac Lab training, MuJoCo sim-to-sim bench, cluster jobs ([results](../results/stage0/README.md)) | done |
 | 1 | Whole-body controller: PPO, rewards, curriculum, domain randomization, teacher-student ([results](../results/stage1/README.md)) | done |
-| 2 | Human motion imitation from retargeted motion capture | planned |
+| 2 | Human motion imitation from retargeted motion capture | optional |
 | 3 | Pick-and-place task, scripted expert, rendered demonstrations ([results](../results/stage3/README.md)) | done |
 | 4 | VLA fine-tuning (GR00T N1.6) and closed-loop evaluation ([results](../results/stage4/README.md)) | done |
-| 5 | Failure attribution study and controller comparison against NVIDIA's controller ([results so far](../results/stage5/README.md)) | in progress |
+| 5 | Failure attribution study and controller comparison against NVIDIA's controller ([results](../results/stage5/README.md)) | done |
 | later | π0.5 as a second VLA, moved from stage 4 (D-065) | optional |
 
 The full plan: [docs/PROJECT_PLAN.md](PROJECT_PLAN.md).
@@ -593,3 +602,14 @@ Model License; downloaded at run time, not redistributed here). The demonstratio
 for [Isaac-GR00T](https://github.com/NVIDIA/Isaac-GR00T) (GR00T N1.6) and
 [LeRobot](https://github.com/huggingface/lerobot), whose loaders check them. Each keeps its own
 license, and none of their code or weights is included in this repository.
+
+## Citation
+
+```bibtex
+@misc{kushwaha2026piwbc,
+  title  = {π-WBC: PPO Whole-Body Control for the Unitree G1, Trained in Isaac Lab},
+  author = {Kushwaha, Apurv},
+  year   = {2026},
+  url    = {https://github.com/ApurvK032/pi-wbc}
+}
+```
