@@ -6,7 +6,8 @@ a render-only copy of the pick-place scene, without physics steps, every second 
 Each episode gets its look from its layout seed (`pi_wbc.stage3.appearance`): floor, table and
 wall colours and patterns, room size, sun height and direction, light brightness and colour,
 camera mount error. Episodes with the same sun height are rendered together, since the sun is
-shared by all environments. Output: one H.264 video per episode (system ffmpeg, libx264,
+shared by all environments. A manifest with `clips` (scripts/correction_manifest.py, D-082) renders
+only those steps of each episode. Output: one H.264 video per episode (system ffmpeg, libx264,
 yuv420p), and a manifest with each episode's look, frame count and file hash.
 
     uv run python scripts/render_episodes.py --episodes logs/dataset/train-v1 \\
@@ -59,6 +60,7 @@ from PIL import Image  # noqa: E402
 import pi_wbc.tasks  # noqa: E402, F401
 from pi_wbc import provenance  # noqa: E402
 from pi_wbc.stage3 import appearance as A  # noqa: E402
+from pi_wbc.stage3 import export as E  # noqa: E402
 from pi_wbc.stage3 import layout as L  # noqa: E402
 from pi_wbc.tasks.g1_pick_place import BIN_PARTS  # noqa: E402
 
@@ -75,11 +77,11 @@ def _tuples(v):
     return tuple(_tuples(x) for x in v) if isinstance(v, list) else v
 
 
-def load(path: Path) -> dict:
+def load(path: Path, clip: tuple[int, int] | None) -> dict:
     d = np.load(path)
     meta = json.loads(str(d["meta"]))
-    ep = {k: d[k] for k in ("root_pose", "joint_pos", "object_pose")}
-    ep["steps"] = len(d["phase"])
+    ep = E.cut({k: d[k] for k in ("root_pose", "joint_pos", "object_pose", "phase")}, clip)
+    ep["steps"] = len(ep.pop("phase"))
     ep["meta"] = meta
     ep["layout"] = L.Layout(**{k: _tuples(v) for k, v in meta["layout"].items()})
     return ep
@@ -129,8 +131,10 @@ def padded(eps: list[dict], key: str, steps: int, device) -> torch.Tensor:
 
 def main() -> None:
     files = {int(p.stem): p for p in args.episodes.glob("*.npz")}
+    manifest = None
     if args.seeds is not None:
-        seeds = json.loads(args.seeds.read_text())["chosen_seeds"]
+        manifest = json.loads(args.seeds.read_text())
+        seeds = manifest["chosen_seeds"]
         missing = [s for s in seeds if s not in files]
         if missing:
             raise SystemExit(f"{len(missing)} chosen seeds have no recording, e.g. {missing[:5]}")
@@ -138,7 +142,9 @@ def main() -> None:
         seeds = sorted(files)
     seeds = seeds[: args.limit]
     looks = {s: A.sample_look(s, args.render_seed) for s in seeds}
-    steps = {s: len(np.load(files[s])["phase"]) for s in seeds}
+    clips = E.clips_of(manifest)
+    steps = {s: clips[s][1] - clips[s][0] if s in clips else len(np.load(files[s])["phase"])
+             for s in seeds}  # fmt: skip
     # batches: same sun height together, longest first, so a batch's episodes end close together
     batches = []
     for e in range(len(A.SUN_ELEVATIONS_DEG)):
@@ -174,7 +180,7 @@ def main() -> None:
         frames_done = 0
         for b, (elev, batch_seeds) in enumerate(batches):
             t_batch = time.perf_counter()
-            eps = [load(files[s]) for s in batch_seeds]
+            eps = [load(files[s], clips.get(s)) for s in batch_seeds]
             m = len(eps)
             eps += [eps[0]] * (n - m)  # unused environments repeat the first episode, unsaved
             lk = [looks[s] for s in batch_seeds] + [looks[batch_seeds[0]]] * (n - m)
@@ -257,7 +263,7 @@ def main() -> None:
                 s = batch_seeds[i]
                 results.append({
                     "seed": s, "video": f"videos/{s}.mp4", "frames": got,
-                    "steps": int(ep_steps[i]), "bytes": path.stat().st_size,
+                    "steps": int(ep_steps[i]), "clip": clips.get(s), "bytes": path.stat().st_size,
                     "sha256": sha256(path), "look": looks[s].to_json(),
                 })  # fmt: skip
             for i, frames in sheet.items():

@@ -91,6 +91,7 @@ items at the [end](#open-items)):
 | [D-079](#d-079-the-next-experiment-teach-gr00t-to-correct-a-bad-stop-if-the-recordings-show-that-it-matters-2026-12-26) | The next experiment: teach GR00T to correct a bad stop, if the recordings show that it matters | 2026-12-26 |
 | [D-080](#d-080-the-recordings-pass-their-gate-the-pilot-sends-the-expert-to-gr00ts-own-wrong-stops-2026-12-26) | The recordings pass their gate; the pilot sends the expert to GR00T's own wrong stops | 2026-12-26 |
 | [D-081](#d-081-the-first-pilot-says-stop-a-second-one-measures-what-a-wrong-stop-costs-2026-12-26) | The first pilot says stop; a second one measures what a wrong stop costs | 2026-12-26 |
+| [D-082](#d-082-the-second-pilot-passes-the-training-data-is-the-correction-alone-2026-12-26) | The second pilot passes; the training data is the correction alone | 2026-12-26 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2797,6 +2798,44 @@ items at the [end](#open-items)):
   [wrong_stop_pair.py](../scripts/wrong_stop_pair.py),
   [wrong_stop_pilot2.sbatch](../msi/jobs/wrong_stop_pilot2.sbatch). The first pilot's numbers are from
   its printed output; its result files are still on the cluster.
+
+## D-082: The second pilot passes; the training data is the correction alone (2026-12-26)
+
+- **What, the second pilot (D-081): GO.** 327 of the 384 layouts counted. The other 57 robots had stopped
+  within 6 cm of a hand's spot (53) or at the wrong distance from the table (4).
+
+  | On the 327 | Episodes | 95% interval | Rule |
+  |---|---:|---|---|
+  | Realigned after the wrong stop | 321 (98.2%) | 96.1-99.2% | above 90%: pass |
+  | Solved by the expert as usual | 304 (93.0%) | | |
+  | Realigned and solved after the wrong stop | 299 (91.4%) | | |
+  | Cost of the wrong stop | 1.5 points | -2.2 to 5.4 | below 10: pass |
+
+- **The training data, step 3 of D-079:** 1,000 new clips beside run 2's 1,000 demonstrations, which stay
+  as they are.
+  - Recorded on 1,440 unused training layouts (14000-15439) as in the pilots. Chosen: the first 1,000
+    by layout seed that stood at a wrong stop, realigned, and succeeded under the expert's and the
+    shared judge's rules. The first 96 recordings must pass D-042's replay check (at least 95%).
+  - **Each clip runs from the first command of the correction to the end of the arm's raise,** plus the
+    29 steps that GR00T's 30-step chunks look ahead. The walk to the wrong stop is never shown. The
+    recordings themselves stay whole.
+  - Rendered and exported like the demonstrations (50 frames per second, D-043 to D-048).
+- **Why the clips stop at the raise** (the plan only said where they start): from there on the episode is
+  an ordinary one, which the demonstrations already teach. Whole episodes would nearly double the
+  training set at the same 20,000 steps, so the demonstrations' own walk to the table would be seen
+  a little over half as often. With clips the demonstrations should keep about 80% of the samples, and
+  what is added is only what is being tested.
+- **The training,** two runs named before any result: run 8 is run 2's recipe and run 9 is run 6's
+  (seeds 42 and 43, 20,000 steps, batch 64, absolute arms), with both datasets given to GR00T and every
+  frame drawn equally often. Checkpoint 20,000 of each goes to D-079's step 4, whose rule is unchanged.
+- **What to be careful with:** GR00T sees one picture and the joint positions, not how long the robot has
+  stood still, so it can only learn to correct a wrong place, not to notice a wait. In half of the stops
+  the torso leans, because the recordings' table doesn't say how GR00T stood.
+- **Cost:** the second pilot took 50 minutes on an A40. The data should take about 2 hours of one GPU and
+  each training 6 hours on an L40S or 9 on an A40. Files:
+  [correction_manifest.py](../scripts/correction_manifest.py),
+  [corrections.sbatch](../msi/jobs/corrections.sbatch). Both pilots' numbers are from their printed
+  output; the result files are still on the cluster.
 
 ## Open items
 

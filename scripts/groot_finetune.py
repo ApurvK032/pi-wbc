@@ -24,7 +24,9 @@ from pathlib import Path
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--base-model", required=True)
-    parser.add_argument("--dataset", type=Path, required=True)
+    parser.add_argument("--dataset", type=Path, nargs="+", required=True,
+                        help="one or more exported datasets; a frame of any is drawn as often as "
+                        "one of another")  # fmt: skip
     parser.add_argument("--tag", default="UNITREE_G1")
     parser.add_argument(
         "--modality-config",
@@ -73,7 +75,11 @@ def main() -> None:
     if args.modality_config is not None:
         sys.path.append(str(args.modality_config.parent))
         importlib.import_module(args.modality_config.stem)
-    data = {"dataset_paths": [str(args.dataset)], "mix_ratio": 1.0, "embodiment_tag": tag}
+    data = {
+        "dataset_paths": [str(d) for d in args.dataset],
+        "mix_ratio": 1.0,
+        "embodiment_tag": tag,
+    }
     config = get_default_config().load_dict({"data": {"download_cache": False, "datasets": [data]}})
     config.load_config_path = None
     if args.seed is not None:
@@ -111,6 +117,7 @@ def main() -> None:
     t.warmup_ratio = 0.05
     args.output.mkdir(parents=True, exist_ok=True)
     launch = {k: str(v) if isinstance(v, Path) else v for k, v in vars(args).items()}
+    launch["dataset"] = [str(d) for d in args.dataset]
     (args.output / "pi_wbc_launch.json").write_text(json.dumps(launch, indent=2) + "\n")
     run(config)
 
