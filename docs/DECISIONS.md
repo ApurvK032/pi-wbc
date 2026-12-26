@@ -87,6 +87,7 @@ items at the [end](#open-items)):
 | [D-075](#d-075-the-main-tests-first-results-and-a-test-of-a-larger-smallest-turn-2026-12-24) | The main test's first results, and a test of a larger smallest turn | 2026-12-24 |
 | [D-076](#d-076-why-our-robots-arm-pushes-other-objects-as-it-withdraws-2026-12-24) | Why our robot's arm pushes other objects as it withdraws | 2026-12-24 |
 | [D-077](#d-077-the-main-test-is-run-again-with-the-larger-smallest-turn-2026-12-24) | The main test is run again with the larger smallest turn | 2026-12-24 |
+| [D-078](#d-078-randomization-decides-the-task-under-delay-and-on-a-slippery-floor-not-elsewhere-2026-12-26) | Randomization decides the task under delay and on a slippery floor, not elsewhere | 2026-12-26 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2633,6 +2634,65 @@ items at the [end](#open-items)):
   D-073, and D-074's pair has taken over their question. Their normal results stay at 0.15 and are
   not set beside results at 0.3.
 - **Cost:** about 5 h of GPU time on an A40, in two jobs.
+
+## D-078: Randomization decides the task under delay and on a slippery floor, not elsewhere (2026-12-26)
+
+- **What:** part D's first question is answered, and part D ends here. With the scripted expert,
+  training with domain randomization raised task success on all three training seeds at a 50 ms delay
+  of the leg and waist commands and at foot friction 0.2. In normal conditions, with kicks and with
+  heavier objects the seeds disagree, so nothing is claimed there.
+- **The result** (jobs 11154511, 11154512, 11154532, 11154534 and 11154536, all at commit 292bb14;
+  solved of the 256 validation layouts, shared judge, with randomization / without):
+
+  | | Seed 1 | Seed 2 | Seed 3 | All three ahead (D-074) | NVIDIA's |
+  |---|---:|---:|---:|---|---:|
+  | Normal | 242 / 220 | 234 / 169 | 198 / 240 | no | 249 |
+  | Kicks 0.2 m/s | 206 / 191 | 213 / 172 | 188 / 229 | no | 221 |
+  | **Foot friction 0.2** | **238 / 109** | **236 / 160** | **237 / 151** | **yes** | 198 |
+  | **Delay 50 ms** | **211 / 0** | **202 / 0** | **191 / 0** | **yes** | 138 |
+  | Object masses x6 | 176 / 179 | 184 / 110 | 118 / 203 | no | 180 |
+
+  In the two conditions that pass, each seed's exact paired test gives p < 1e-15. Randomization isn't
+  ahead on all three seeds in normal conditions, so D-074's reservation doesn't apply.
+- **How they fail without it:** they fall. Falls of 256, with / without, seeds 1 to 3: delay 0 / 220,
+  1 / 208 and 9 / 196; friction 0 / 78, 0 / 67 and 0 / 88. Our controllers met delays of at most 20 ms
+  in training and still cope with 50.
+- **Loss from each controller's own normal result** (with / without): delay 31 / 220, 32 / 169 and
+  7 / 240 layouts; friction 4 / 111, -2 / 9 and -39 / 89.
+- **What to be careful with:**
+  - Seed 2's lead on the slippery floor, 76 layouts, is mostly there in normal conditions already
+    (65). Its partner's falls do go from 4 to 67, but its time-outs go from 33 to 2, so its total hardly
+    moves.
+  - Randomization is one package of six groups here. Nothing says which group does it.
+  - Training seed 3 is worse with randomization in the other three conditions (by 42, 41 and 85
+    layouts), mostly through other objects pushed. Three seeds can't say how common that is.
+  - This is the second main test on these layouts. The first, at the expert's old smallest turn, had
+    seed 3 stuck, and that prompted the change (D-075, D-077). It took seed 3 from 56 to 198 in normal
+    conditions. Of the 15 results of seeds 1 and 2 and NVIDIA's, one moved with p < 0.05 (seed 2,
+    normal: 222 to 234, p = 0.017).
+- **Against NVIDIA's controller:** all three of our seeds solve more on the slippery floor (+38 to +40
+  layouts) and with the delay (+53 to +73), all p < 1e-4. In normal conditions NVIDIA's leads two of
+  them (by 15 and 51 layouts), and seed 3 also trails with kicks and heavier objects.
+- **Step 3, GR00T in the harder conditions, is dropped.** Neither pair of GR00T models uses the
+  controllers trained without randomization, so it could not show what randomization does under GR00T.
+  The pair on NVIDIA's controller solves 25-33% in normal conditions, which leaves little to lose. The
+  second question of part D stays open: every result here is the scripted expert's.
+- **The expert reference beside GR00T is now a live pair.** The hand-over test (D-069) set our models
+  beside 245 of 256, a rescoring of stage 3's recordings that misses the push in four of them (241 by
+  the expert's own label). Part D ran both controllers live on the same layouts at the turn setting
+  GR00T's runs use: 243 through ours, 249 through NVIDIA's. The front page and its chart use these.
+  - Our pair after the expert's walk-up stays below the expert, by 18 to 26 layouts (p < 0.01 in all
+    four passes).
+  - NVIDIA's expert now has two live runs, 243 (D-069) and 249. Of the eight comparisons, its pair's
+    four passes against both, one gives p < 0.05 unadjusted (run 7, pass 1, against 249: 236,
+    p = 0.011). "Close to the expert" is what can be said, not "the same".
+  - The failure table keeps its limits: they come from the recordings themselves (D-070).
+- **Files:** every layout's label for the 55 runs, with commit, versions and GPU
+  ([labels.json](../results/stage5/conditions/labels.json)), the comparison
+  ([main_test.json](../results/stage5/conditions/main_test.json),
+  [script](../scripts/main_test.py), written before the results were seen).
+- **Cost:** 14 h 50 min of GPU time for the three trainings and 6 h 36 min for the 35 runs, on A40s and
+  L40S.
 
 ## Open items
 

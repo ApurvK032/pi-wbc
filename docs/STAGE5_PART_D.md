@@ -1,6 +1,6 @@
 # Part D plan: does a more robust controller help the whole task?
 
-**Status: accepted (2026-12-23, D-071).** It replaces section 6 of
+**Status: done (2026-12-26, D-078); accepted 2026-12-23 (D-071).** It replaces section 6 of
 [STAGE5_DESIGN.md](STAGE5_DESIGN.md). What is run and found is recorded in the decision log.
 
 ## 1. The question
@@ -84,9 +84,16 @@ fair pair's place in section 3 and in the rules of section 6, and adds about 13 
 table. A larger smallest turn command (0.3 rad/s instead of 0.15) is tried on the development
 layouts; if it passes D-075's rule, this step is run again with it for every controller.
 
+*Outcome (D-078).* Randomization raises success on all three training seeds with the delay and on the
+slippery floor. In normal conditions, with kicks and with heavier objects the seeds disagree.
+
 **Step 3: GR00T.** The two conditions that cost the expert most in step 2 (averaged over our final
 seed 1 and NVIDIA's). All four models of D-068, each through its own controller, one pass: 8 runs.
 The normal-condition passes exist already.
+
+*Dropped (D-078).* Neither GR00T pair uses the controllers trained without randomization, so this step
+could not say what randomization does under GR00T, and the pair on NVIDIA's controller has little left
+to lose. Question 2 stays open.
 
 **Step 4: the right arm (no GPU).** Our controller has a known weakness in normal conditions: other
 objects are pushed while the arm withdraws. It is in the expert's own recordings (45 of 1,088

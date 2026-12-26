@@ -2,8 +2,8 @@
 
 Stage 5 asks which layer fails when the task fails, and whether the controller matters
 (plan: [STAGE5_DESIGN.md](../../docs/STAGE5_DESIGN.md), accepted in D-066). Every result file
-in this folder records the commit, package versions and GPU it came from. The stage is in
-progress; this page grows as its parts are run.
+in this folder records the commit, package versions and GPU it came from. All four parts are
+done.
 
 ## Part A: can an evaluation be repeated? (D-067)
 
@@ -116,13 +116,18 @@ were seen):
 | run 6 | ours | 176 and 172 | **225** and **217** (87.9%, 84.8%) | 83.3-91.3%, 79.9-88.7% |
 | run 5 | NVIDIA's | 79 and 84 | **241** and **245** (94.1%, 95.7%) | 90.6-96.4%, 92.5-97.6% |
 | run 7 | NVIDIA's | 66 and 64 | **236** and **244** (92.2%, 95.3%) | 88.2-94.9%, 92.0-97.3% |
-| the expert | - | 245 (ours), 243 (NVIDIA's) | - | 92.5-97.6%, 91.5-97.0% |
+| the expert, live in part D | - | 243 (ours), 249 (NVIDIA's) | - | 91.5-97.0%, 94.4-98.7% |
+| the expert, as compared at the time | - | 245 (ours), 243 (NVIDIA's) | - | 92.5-97.6%, 91.5-97.0% |
 
 - **The gap is made in the walk-up.** Alone, the pair on our controller solves 34 to 45 points
   more. After the expert's walk-up it solves 4 to 11 points less (eight comparisons, p below
   0.05 in six).
-- **After a good walk-up, the pair on NVIDIA's controller is not shown to differ from the
-  expert** (p = 0.21 to 1.0). The pair on ours stays 20 to 28 layouts below it.
+- **After a good walk-up, the pair on NVIDIA's controller comes close to the expert.** Its four
+  passes against the expert's two live runs on these layouts (243 and 249) make eight comparisons;
+  one gives p < 0.05, unadjusted (run 7, pass 1, against 249: p = 0.011). The pair on ours stays 18 to
+  26 layouts below the live expert (p < 0.01 in all four passes).
+- **Two references for our expert.** The 245 is a rescoring of recordings and misses the push in four
+  of them; 243 is a live run (D-078).
 - **What is left** is mostly pushing another object or running out of time. No robot fell.
 - **Not answered:** why the models trained through NVIDIA's controller walk up less exactly,
   and why the pair on ours does less well from the table on. That second difference is all on
@@ -165,6 +170,90 @@ the rule was committed before any failure was looked at
 
 Files: [failures/](failures/): one file of measures per pass and for the expert through each
 controller, and the table with its limits and checks ([table.json](failures/table.json)).
+
+## Part D: harder conditions, with and without randomization in training (D-071 to D-078)
+
+Does domain randomization help the whole task? The same scripted expert drives our final controller,
+the same recipe trained with every randomization group off, and NVIDIA's controller, on validation
+layouts 40000-40255, in normal conditions and four harder ones
+([plan](../../docs/STAGE5_PART_D.md); the levels were chosen on development layouts, the rule for a
+claim before any training). Solved of 256, with randomization / without:
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="../figures/conditions-dark.png">
+  <img src="../figures/conditions-light.png" alt="Layouts solved without and with domain randomization in training, one line per training seed. 50 ms delay: from 0% to 75-82%. Slippery floor: from 43-63% to 92-93%. Normal conditions, kicks and heavier objects: two seeds rise or stay level and seed 3 falls. NVIDIA's controller: 54%, 77%, 97%, 86% and 70%" width="860">
+</picture>
+</p>
+
+| | Seed 1 | Seed 2 | Seed 3 | All three ahead | NVIDIA's |
+|---|---:|---:|---:|---|---:|
+| Normal | 242 / 220 | 234 / 169 | 198 / 240 | no | 249 |
+| Kicks 0.2 m/s | 206 / 191 | 213 / 172 | 188 / 229 | no | 221 |
+| **Foot friction 0.2** | **238 / 109** | **236 / 160** | **237 / 151** | **yes** | 198 |
+| **Delay 50 ms** | **211 / 0** | **202 / 0** | **191 / 0** | **yes** | 138 |
+| Object masses x6 | 176 / 179 | 184 / 110 | 118 / 203 | no | 180 |
+
+- **A 50 ms delay and a slippery floor are where randomization decides the task**, on all three
+  training seeds (exact paired tests, each p < 1e-15). Without it the robots fall: 196 to 220 of 256
+  with the delay and 67 to 88 on the floor, against at most 9 and none.
+- **Elsewhere the seeds disagree.** Seed 3 does better without randomization in the other three
+  conditions, seed 2 clearly worse, so nothing is claimed.
+- **Seed 2 on the slippery floor needs care.** Its lead is 76 layouts, but 65 in normal conditions
+  already: its partner falls more there (67 against 4) and times out less (2 against 33).
+- **Against NVIDIA's controller** all three of our seeds solve more with the delay and on the slippery
+  floor. In normal conditions NVIDIA's is the best of the seven.
+- **A second main test.** In the first our seed 3 got stuck on the last small turn at the table (56 of
+  256 in normal conditions). The expert's smallest turn command was raised from 0.15 to 0.3 rad/s
+  under a rule tested on development layouts, and everything was run again (D-075, D-077).
+- **Kicks are hard for the task, not for balance.** On 96 development layouts kicks of 0.5 m/s take
+  our seed 1 from 90 solved to 18, without a single fall (D-072). The main test uses 0.2 m/s.
+- **Not tested:** GR00T in these conditions, and which of the six randomization groups does the work.
+
+95% Wilson intervals, and how the unsolved layouts ended:
+
+| | Condition | Solved | 95% CI | Fell | Timed out | Another object pushed | Target pushed away | Missed or dropped |
+|---|---|---:|---|---:|---:|---:|---:|---:|
+| With, seed 1 | Normal | 242 | 91.0-96.7% | 0 | 1 | 10 | 1 | 2 |
+|  | Kicks 0.2 m/s | 206 | 75.2-84.9% | 0 | 10 | 11 | 12 | 17 |
+|  | Foot friction 0.2 | 238 | 89.2-95.5% | 0 | 0 | 16 | 0 | 2 |
+|  | Delay 50 ms | 211 | 77.3-86.6% | 0 | 5 | 11 | 21 | 8 |
+|  | Object masses x6 | 176 | 62.8-74.1% | 0 | 10 | 15 | 0 | 55 |
+| With, seed 2 | Normal | 234 | 87.3-94.3% | 0 | 1 | 20 | 0 | 1 |
+|  | Kicks 0.2 m/s | 213 | 78.1-87.3% | 0 | 5 | 28 | 3 | 7 |
+|  | Foot friction 0.2 | 236 | 88.2-94.9% | 0 | 1 | 17 | 0 | 2 |
+|  | Delay 50 ms | 202 | 73.5-83.5% | 1 | 14 | 21 | 10 | 8 |
+|  | Object masses x6 | 184 | 66.1-77.0% | 0 | 17 | 18 | 2 | 35 |
+| With, seed 3 | Normal | 198 | 71.8-82.0% | 0 | 7 | 42 | 4 | 5 |
+|  | Kicks 0.2 m/s | 188 | 67.7-78.5% | 0 | 10 | 42 | 6 | 10 |
+|  | Foot friction 0.2 | 237 | 88.7-95.2% | 0 | 0 | 18 | 0 | 1 |
+|  | Delay 50 ms | 191 | 68.9-79.6% | 9 | 7 | 34 | 7 | 8 |
+|  | Object masses x6 | 118 | 40.1-52.2% | 0 | 30 | 55 | 6 | 47 |
+| Without, seed 1 | Normal | 220 | 81.1-89.7% | 4 | 10 | 16 | 5 | 1 |
+|  | Kicks 0.2 m/s | 191 | 68.9-79.6% | 21 | 11 | 27 | 2 | 4 |
+|  | Foot friction 0.2 | 109 | 36.7-48.7% | 78 | 5 | 60 | 1 | 3 |
+|  | Delay 50 ms | 0 | 0.0-1.5% | 220 | 2 | 29 | 5 | 0 |
+|  | Object masses x6 | 179 | 64.0-75.2% | 4 | 22 | 27 | 3 | 21 |
+| Without, seed 2 | Normal | 169 | 60.0-71.5% | 4 | 33 | 36 | 12 | 2 |
+|  | Kicks 0.2 m/s | 172 | 61.2-72.6% | 9 | 25 | 40 | 8 | 2 |
+|  | Foot friction 0.2 | 160 | 56.4-68.2% | 67 | 2 | 24 | 2 | 1 |
+|  | Delay 50 ms | 0 | 0.0-1.5% | 208 | 0 | 46 | 2 | 0 |
+|  | Object masses x6 | 110 | 37.1-49.1% | 11 | 43 | 49 | 6 | 37 |
+| Without, seed 3 | Normal | 240 | 90.1-96.1% | 0 | 0 | 14 | 1 | 1 |
+|  | Kicks 0.2 m/s | 229 | 85.1-92.6% | 4 | 5 | 7 | 1 | 10 |
+|  | Foot friction 0.2 | 151 | 52.9-64.8% | 88 | 1 | 16 | 0 | 0 |
+|  | Delay 50 ms | 0 | 0.0-1.5% | 196 | 14 | 40 | 5 | 1 |
+|  | Object masses x6 | 203 | 73.9-83.8% | 1 | 6 | 17 | 0 | 29 |
+| NVIDIA's | Normal | 249 | 94.5-98.7% | 0 | 2 | 5 | 0 | 0 |
+|  | Kicks 0.2 m/s | 221 | 81.6-90.0% | 0 | 18 | 9 | 1 | 7 |
+|  | Foot friction 0.2 | 198 | 71.8-82.0% | 0 | 32 | 13 | 2 | 11 |
+|  | Delay 50 ms | 138 | 47.8-59.9% | 2 | 56 | 9 | 25 | 26 |
+|  | Object masses x6 | 180 | 64.4-75.6% | 0 | 44 | 7 | 0 | 25 |
+
+Files: [conditions/](conditions/): every layout's label for the 35 runs and the 20 earlier ones at
+0.15 rad/s ([labels.json](conditions/labels.json)), the two development runs with 0.5 m/s kicks
+([labels-dev.json](conditions/labels-dev.json)) and the paired comparisons
+([main_test.json](conditions/main_test.json), [script](../../scripts/main_test.py)).
 
 ## Part D, step 4: why the withdrawing arm pushes other objects (D-076)
 
