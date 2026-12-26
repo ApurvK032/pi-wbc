@@ -90,6 +90,7 @@ items at the [end](#open-items)):
 | [D-078](#d-078-randomization-decides-the-task-under-delay-and-on-a-slippery-floor-not-elsewhere-2026-12-26) | Randomization decides the task under delay and on a slippery floor, not elsewhere | 2026-12-26 |
 | [D-079](#d-079-the-next-experiment-teach-gr00t-to-correct-a-bad-stop-if-the-recordings-show-that-it-matters-2026-12-26) | The next experiment: teach GR00T to correct a bad stop, if the recordings show that it matters | 2026-12-26 |
 | [D-080](#d-080-the-recordings-pass-their-gate-the-pilot-sends-the-expert-to-gr00ts-own-wrong-stops-2026-12-26) | The recordings pass their gate; the pilot sends the expert to GR00T's own wrong stops | 2026-12-26 |
+| [D-081](#d-081-the-first-pilot-says-stop-a-second-one-measures-what-a-wrong-stop-costs-2026-12-26) | The first pilot says stop; a second one measures what a wrong stop costs | 2026-12-26 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2763,6 +2764,39 @@ items at the [end](#open-items)):
   teach a change of hand and not only a better stance, which step 4 has to tell apart.
 - **Cost:** no GPU time so far; the pilot is a few minutes on one GPU. Files:
   [results/walk_fix/](../results/walk_fix/).
+
+## D-081: The first pilot says stop; a second one measures what a wrong stop costs (2026-12-26)
+
+- **What, the first pilot (D-080): STOP.** Of the first 32 that counted, 27 recovered and 29 were
+  needed. No training follows from it. Of the 96 robots 72 counted; the other 24 also raised an arm,
+  but had not met the stall rule in the second before the correction. All 72 were back within 6 cm of
+  the expert's spot when the arm rose, and 66 also solved the task. The six failures came after that:
+  four pushed another object, one dropped the target, one missed the grasp.
+- **What was wrong with its rule:** it asked for the whole task, and the expert as usual solves 94.0% of
+  the test layouts (361 of 384, D-057). At that rate a correction that costs nothing gets fewer than 29
+  of 32 about one time in eight, and nothing in the pilot could tell a harmful wrong stop from the
+  expert's ordinary failures. The expert's rate was known before the run, so this should have been
+  seen then.
+- **The second pilot, and its rule, set before it runs.** 384 unused training layouts (13096-13479), each
+  run twice through our controller of seed 1: the expert as usual, and the expert from one of GR00T's
+  wrong stops, made exactly as in D-080. A layout counts if the robot met the stall rule when the
+  correction began. GO to training needs both, over all that count (at least 240, or there is no
+  verdict):
+  1. the 95% interval of the share that realigned lies above 90%;
+  2. the 95% interval of the cost lies below 10 points: solved as usual minus realigned and solved after
+     the wrong stop, paired by layout (Newcombe's interval), both under the shared judge within 60 s.
+- **Why 10 points:** D-079's gate assumed that 81% are solved after a correction. At 71% the possible
+  gain is still 84 episodes of 1,024 where 52 are needed.
+- **How often the rule is wrong,** simulated for 288 that count and the expert at 94%: it says GO in
+  over 99% of pilots if the wrong stop costs nothing, 95% if it costs 2 points, 54% at 5, 2% at 10.
+- **What to be careful with:** this is a second attempt after a STOP, and its rule was written knowing the
+  first result (66 of 72). It uses none of the first pilot's layouts, and there is no third: a STOP or
+  no verdict ends this fix as planned. A GO shows that the corrections are sound demonstrations, not
+  that GR00T learns from them.
+- **Cost:** the first pilot took 7.5 minutes on an A40; the second should take about 50. Files:
+  [wrong_stop_pair.py](../scripts/wrong_stop_pair.py),
+  [wrong_stop_pilot2.sbatch](../msi/jobs/wrong_stop_pilot2.sbatch). The first pilot's numbers are from
+  its printed output; its result files are still on the cluster.
 
 ## Open items
 

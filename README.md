@@ -174,7 +174,7 @@ More numbers, plots, ablations and mistakes: **[the project in detail](docs/DETA
   was chosen. Rates come with 95% intervals; controller results use three training seeds.
 - An audit of the MuJoCo test bench found eight faults. They were fixed and every published
   bench number was rerun, including one that got worse.
-- [80 decisions](docs/DECISIONS.md) are logged with their reasons and costs, failed ideas included.
+- [81 decisions](docs/DECISIONS.md) are logged with their reasons and costs, failed ideas included.
 
 ## Limits
 

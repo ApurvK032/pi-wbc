@@ -147,6 +147,22 @@ def test_the_detour_stands_at_the_wrong_stop_and_then_goes_to_the_experts(monkey
     assert sum(W.counts(e.report(i), spots) for i in range(len(seeds))) >= 18
 
 
+def test_the_next_batch_starts_afresh(monkeypatch):
+    e = walker(monkeypatch, [13_000, 13_001])
+    play(e, 700)
+    first = [e.report(i) for i in range(2)]
+    e.reset(range(2))
+    assert [(d["stage"], d["held"]) for d in e.detour] == [("going", 0)] * 2
+    assert e.poses == [[], []]
+    assert all(e.report(i)[k] is None for i in range(2)
+               for k in ("from_step", "window", "raise_pose"))  # fmt: skip
+    e.phase[:], e.t[:], e.age[:] = 0, 0, 0
+    e.pose[:] = torch.tensor([-0.6, 0.0, 0.0])
+    e.hl.body_goal[:] = 0.0
+    play(e, 700)
+    assert [e.report(i) for i in range(2)] == first
+
+
 def test_a_failure_on_the_way_never_starts_a_correction(monkeypatch):
     e = walker(monkeypatch, [13_000, 13_001])
     play(e, 200, fail_at=5)
