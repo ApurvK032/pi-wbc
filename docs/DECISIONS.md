@@ -88,6 +88,7 @@ items at the [end](#open-items)):
 | [D-076](#d-076-why-our-robots-arm-pushes-other-objects-as-it-withdraws-2026-12-24) | Why our robot's arm pushes other objects as it withdraws | 2026-12-24 |
 | [D-077](#d-077-the-main-test-is-run-again-with-the-larger-smallest-turn-2026-12-24) | The main test is run again with the larger smallest turn | 2026-12-24 |
 | [D-078](#d-078-randomization-decides-the-task-under-delay-and-on-a-slippery-floor-not-elsewhere-2026-12-26) | Randomization decides the task under delay and on a slippery floor, not elsewhere | 2026-12-26 |
+| [D-079](#d-079-the-next-experiment-teach-gr00t-to-correct-a-bad-stop-if-the-recordings-show-that-it-matters-2026-12-26) | The next experiment: teach GR00T to correct a bad stop, if the recordings show that it matters | 2026-12-26 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2693,6 +2694,38 @@ items at the [end](#open-items)):
   [script](../scripts/main_test.py), written before the results were seen).
 - **Cost:** 14 h 50 min of GPU time for the three trainings and 6 h 36 min for the 35 runs, on A40s and
   L40S.
+
+## D-079: The next experiment: teach GR00T to correct a bad stop, if the recordings show that it matters (2026-12-26)
+
+- **What:** GR00T's walk to the table is where most failures start (D-070), and it is the next thing
+  to work on, through our own controller. The idea to test: GR00T stops in the wrong place and stays
+  there because it was hardly ever shown a robot correcting such a stop. The steps, each with its rule
+  set before any result:
+  1. **The recordings first, no GPU.** [scripts/stall_check.py](../scripts/stall_check.py) counts
+     stalls in D-068's per-step state: a full second, before any arm rises, at the table, more than
+     6 cm to the side of both hands' spots and slower than 0.05 m/s. With F failed and S solved among
+     the stalled episodes that never realigned (runs 2 and 6, both passes, 1,024 episodes), go on only
+     if 0.81 (F + S) - S is at least 52, which is 5 points.
+  2. **A pilot.** From 32 stops at least 6 cm off, reached through normal physics on unused training
+     layouts, the scripted expert must realign and finish at least 29.
+  3. **Training.** About 1,000 correction episodes made by the expert alone, added to run 2's 1,000
+     demonstrations; its recipe, 20,000 steps, seeds 42 and 43. Only the part after the wrong stop is
+     exported, so that the walk to the wrong place is never taught.
+  4. **Validation,** two passes per model against runs 2 and 6: both seeds' gains positive, a mean gain
+     of at least 5 points and a 95% interval above zero, with layouts resampled jointly across seeds.
+  5. **Test, only if 4 passes:** layouts 60768-60999, not used so far, two passes for the two new
+     models and for runs 2 and 6.
+- **Why:** after the expert's walk-up our pair solves 87% instead of 69% (D-069), and twice the ordinary
+  demonstrations showed no gain (D-058). In 1,093 of the 2,000 demonstrations (536 through our
+  controller, 557 through NVIDIA's) the robot is told to stand more than 6 cm to the side of its spot
+  for 0.3 s or more in 50, for a full second in 1, and never more than 10 cm to the side.
+- **What to be careful with:** this is a hypothesis. 81% is what is solved from stances that were good
+  to begin with, not from corrected ones, so the gate shows that a gain is plausible and no more. The
+  expert's walk-up also fixes the hand, the heading and the timing, which corrections may not.
+- **Left for later:** human motion imitation (stage 2), then tied to this task: a human sidestep, lean and
+  reach behind the same command interface. π0.5 stays out.
+- **Cost:** none for step 1; about 18 GPU hours for steps 2 to 4 and 7 for step 5, estimated from
+  earlier runs.
 
 ## Open items
 
