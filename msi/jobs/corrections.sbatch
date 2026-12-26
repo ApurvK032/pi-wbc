@@ -108,7 +108,8 @@ step export "${SET}/meta/pi_wbc.json" '^\[export\]' \
     --seeds "${CLIPS}" --workers 8 --out "${SET}"
 # both files: GR00T stops if one dataset has relative statistics and the other has not
 step statistics "${SET}/meta/relative_stats.json" 'Computing statistics for action' \
-    groot "${GROOT}/gr00t/data/stats.py" "${SET}" UNITREE_G1
+    groot "${GROOT}/gr00t/data/stats.py" --dataset-path "${SET}" \
+    --embodiment-tag UNITREE_G1
 [ -s "${SET}/meta/stats.json" ] || { echo "FAILED: no ${SET}/meta/stats.json"; exit 1; }
 step check "${OUT}/corrections-check.json" '^\[groot\] [0-9]+ episodes passed' \
     groot "${SNAP}/scripts/check_groot_dataset.py" --dataset "${SET}" --episodes 40 \
