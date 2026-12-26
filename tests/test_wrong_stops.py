@@ -21,6 +21,12 @@ STOPS = Path(__file__).parents[1] / "results/walk_fix/wrong_stops.json"
 SPOTS = {"L": 0.20, "R": 0.15}
 
 
+def by_coin() -> dict[str, list[dict]]:
+    """The stops without GR00T's own posture, as the pilots had them: half of the draws lean."""
+    stops = D.load_stops(STOPS)
+    return {h: [{k: v for k, v in s.items() if k != "lean"} for s in x] for h, x in stops.items()}
+
+
 # -- the stops -------------------------------------------------------------------------------------
 def test_a_distance_from_the_nearer_spot_can_mean_two_places():
     assert S.places(0.10, SPOTS) == pytest.approx([0.30, -0.05])
@@ -48,7 +54,10 @@ def test_the_stops_are_off_both_spots_and_every_draw_is_fixed_by_the_seed():
     a = [D.draw(stops, s, "right") for s in range(13_000, 13_200)]
     assert a == [D.draw(stops, s, "right") for s in range(13_000, 13_200)]
     assert {x["left"] for x in a} <= {s["left"] for s in stops["R"]}
-    assert 70 < sum(x["lean"] for x in a) < 130
+    # GR00T leaned at nearly all of them (D-084); without that, a coin decides
+    assert sum(s["lean"] for s in stops["L"] + stops["R"]) == 170
+    assert sum(x["lean"] for x in a) > 180
+    assert 70 < sum(D.draw(by_coin(), s, "right")["lean"] for s in range(13_000, 13_200)) < 130
 
 
 # -- the detour, with the expert's own step replaced by a perfect walker ---------------------------
@@ -66,7 +75,7 @@ def walker(monkeypatch, seeds) -> D.DetourExpert:
     e.side = ["right" if s % 2 else "left" for s in seeds]
     e.goal = torch.zeros(n, 3)
     e.pose = torch.tensor([[-0.6, 0.0, 0.0]] * n)
-    e.stops, e.detour = D.load_stops(STOPS), [{} for _ in range(n)]
+    e.stops, e.detour = by_coin(), [{} for _ in range(n)]
     e.poses = [[] for _ in range(n)]
 
     def reset(self, env_ids):

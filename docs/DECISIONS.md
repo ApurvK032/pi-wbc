@@ -93,6 +93,7 @@ items at the [end](#open-items)):
 | [D-081](#d-081-the-first-pilot-says-stop-a-second-one-measures-what-a-wrong-stop-costs-2026-12-26) | The first pilot says stop; a second one measures what a wrong stop costs | 2026-12-26 |
 | [D-082](#d-082-the-second-pilot-passes-the-training-data-is-the-correction-alone-2026-12-26) | The second pilot passes; the training data is the correction alone | 2026-12-26 |
 | [D-083](#d-083-checks-before-the-training-how-gr00t-stood-how-a-correction-ends-and-what-is-drawn-2026-12-26) | Checks before the training: how GR00T stood, how a correction ends, and what is drawn | 2026-12-26 |
+| [D-084](#d-084-gr00t-leans-at-its-wrong-stops-the-corrections-end-almost-like-the-demonstrations-2026-12-26) | GR00T leans at its wrong stops; the corrections end almost like the demonstrations | 2026-12-26 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2797,8 +2798,8 @@ items at the [end](#open-items)):
   that GR00T learns from them.
 - **Cost:** the first pilot took 7.5 minutes on an A40; the second should take about 50. Files:
   [wrong_stop_pair.py](../scripts/wrong_stop_pair.py),
-  [wrong_stop_pilot2.sbatch](../msi/jobs/wrong_stop_pilot2.sbatch). The first pilot's numbers are from
-  its printed output; its result files are still on the cluster.
+  [wrong_stop_pilot2.sbatch](../msi/jobs/wrong_stop_pilot2.sbatch). The first pilot's result
+  is in [results/walk_fix/](../results/walk_fix/).
 
 ## D-082: The second pilot passes; the training data is the correction alone (2026-12-26)
 
@@ -2835,8 +2836,8 @@ items at the [end](#open-items)):
 - **Cost:** the second pilot took 50 minutes on an A40. The data should take about 2 hours of one GPU and
   each training 6 hours on an L40S or 9 on an A40. Files:
   [correction_manifest.py](../scripts/correction_manifest.py),
-  [corrections.sbatch](../msi/jobs/corrections.sbatch). Both pilots' numbers are from their printed
-  output; the result files are still on the cluster.
+  [corrections.sbatch](../msi/jobs/corrections.sbatch). Both pilots' result files are in
+  [results/walk_fix/](../results/walk_fix/).
 
 ## D-083: Checks before the training: how GR00T stood, how a correction ends, and what is drawn (2026-12-26)
 
@@ -2869,6 +2870,48 @@ items at the [end](#open-items)):
   clips of equal length. That is left for later. D-058 (twice the demonstrations, no gain shown) only makes
   the simpler explanation less likely.
 - **Cost:** no GPU time; the posture check takes minutes on the cluster.
+
+## D-084: GR00T leans at its wrong stops; the corrections end almost like the demonstrations (2026-12-26)
+
+- **What, D-083's first check (posture): passed, and it changes the data.** GR00T leaned at 170 of its 173
+  wrong stops, by 0.28 to 0.30 rad (5th to 95th percentile; the expert's lean is 0.28), and stood upright at 3. None was in between. The pilots' coin toss was wrong. Every stop now carries
+  GR00T's own lean ([wrong_stops.json](../results/walk_fix/wrong_stops.json)).
+- **What this means for the second pilot.** Its GO stands under its rule, but half of its stops were upright,
+  which GR00T's almost never are. By posture, seen afterwards:
+
+  | Stops | Layouts | Realigned | Solved as usual | Realigned and solved | Cost, 95% interval |
+  |---|---:|---:|---:|---:|---|
+  | leaning | 170 | 165 | 162 | 154 | 4.7 points, -0.9 to 10.5 |
+  | upright | 157 | 156 | 142 | 145 | -1.9 points, -7.3 to 3.3 |
+
+  Leaning stops alone would not have shown a cost below 10 points. They still give sound examples, since only
+  corrections that realign and succeed are used: 154 of the 192 leaning layouts qualified (80%), so 1,440
+  should give about 1,150 where 1,000 are needed.
+- **What, D-083's second check (how a correction ends): not passed as written.** Share of 299 corrections
+  within the demonstrations' middle 98% when the arm begins to rise, where each needed 90%:
+
+  | | Share | Medians, correction / demonstration |
+  |---|---:|---|
+  | Target ahead | 97.0% | 41.4 / 42.3 cm |
+  | Target to the side of the hand's spot | 96.0% | -0.7 / -1.0 cm |
+  | Heading | 94.6% | -2.7 / -2.4 degrees |
+  | Pelvis height | **90.0%** (269 of 299) | 75.30 / 75.36 cm |
+  | Waist yaw | **81.3%** | 0.70 / 0.72 degrees |
+  | Waist roll | **79.6%** | -0.13 / -0.06 degrees |
+  | Waist pitch | 99.7% | 16.7 / 16.7 degrees |
+  | Arm joints, left / right hand | 96.1% / 90.1% | |
+
+- **Whole episodes were considered again, as the rule asks, and the clips stay.** The rule counted ranks and
+  had no size: in the demonstrations the middle 90% of the waist's yaw and roll spans 0.2 and 0.5
+  degrees, so shifts nobody would notice fail it.
+  The waist's median shifts are 0.02 and 0.07 degrees, at most 0.5% of the range these joints cover in the
+  demonstrations, which is how GR00T scales them. Where the robot stands and faces, which decides the grasp,
+  passes. Whole episodes would cost what D-082 says: the walk to the table seen a little over half as
+  often. This was judged after seeing the numbers. The recordings stay whole, so it can be undone without
+  recording again.
+- **What to be careful with:** at 25 of the 173 stops an elbow was already more than 0.1 rad from where it
+  usually is there. The corrections start with the arms at rest, so they don't show that state.
+- **Cost:** no GPU time. Files: [results/walk_fix/](../results/walk_fix/).
 
 ## Open items
 

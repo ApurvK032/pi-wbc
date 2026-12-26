@@ -2,9 +2,11 @@
 
 Work in progress. The plan and its rules are in [D-079](../../docs/DECISIONS.md), the first result and
 the pilot in D-080. The pilot said stop; D-081 has its result and the rule of a second one,
-which passed (D-082).
+which passed (D-082). D-083 and D-084 check the training data's design before it is made.
 
 | File | What it holds | Made by |
 |---|---|---|
 | [stalls.json.gz](stalls.json.gz) | Every episode of D-068's eight passes and the expert's 512: where and when the robot first stopped in the wrong place, and what it did next. The gate's verdict | [stall_check.py](../../scripts/stall_check.py), on the cluster, commit 986fb5d |
-| [wrong_stops.json](wrong_stops.json) | The 173 stops through our controller that were never corrected and had a raised arm, as places relative to the target | [wrong_stops.py](../../scripts/wrong_stops.py) |
+| [pilot1.json.gz](pilot1.json.gz), [pilot2.json.gz](pilot2.json.gz) | The two pilots' verdicts and every episode's outcome | [wrong_stop_pilot.py](../../scripts/wrong_stop_pilot.py), [wrong_stop_pair.py](../../scripts/wrong_stop_pair.py), on the cluster, commits 28fa7f0 and f1abecc |
+| [posture.json.gz](posture.json.gz) | GR00T's joints at each stop, and how the second pilot's corrections compare with the demonstrations when the arm rises | [stall_posture.py](../../scripts/stall_posture.py), on the cluster, commit 8fac14f |
+| [wrong_stops.json](wrong_stops.json) | The 173 stops through our controller that were never corrected and had a raised arm, as places relative to the target, with GR00T's lean | [wrong_stops.py](../../scripts/wrong_stops.py) |
