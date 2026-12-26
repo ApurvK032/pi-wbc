@@ -89,6 +89,7 @@ items at the [end](#open-items)):
 | [D-077](#d-077-the-main-test-is-run-again-with-the-larger-smallest-turn-2026-12-24) | The main test is run again with the larger smallest turn | 2026-12-24 |
 | [D-078](#d-078-randomization-decides-the-task-under-delay-and-on-a-slippery-floor-not-elsewhere-2026-12-26) | Randomization decides the task under delay and on a slippery floor, not elsewhere | 2026-12-26 |
 | [D-079](#d-079-the-next-experiment-teach-gr00t-to-correct-a-bad-stop-if-the-recordings-show-that-it-matters-2026-12-26) | The next experiment: teach GR00T to correct a bad stop, if the recordings show that it matters | 2026-12-26 |
+| [D-080](#d-080-the-recordings-pass-their-gate-the-pilot-sends-the-expert-to-gr00ts-own-wrong-stops-2026-12-26) | The recordings pass their gate; the pilot sends the expert to GR00T's own wrong stops | 2026-12-26 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2726,6 +2727,42 @@ items at the [end](#open-items)):
   reach behind the same command interface. π0.5 stays out.
 - **Cost:** none for step 1; about 18 GPU hours for steps 2 to 4 and 7 for step 5, estimated from
   earlier runs.
+
+## D-080: The recordings pass their gate; the pilot sends the expert to GR00T's own wrong stops (2026-12-26)
+
+- **What, step 1 of D-079:** the gate is passed. Episodes of 1,024 that stalled more than 6 cm to the
+  side of both hands' spots for a full second before any arm rose, and what they did next (solved /
+  failed):
+
+  | | Stalled | Realigned | Still off when an arm rose | No arm raised |
+  |---|---:|---:|---:|---:|
+  | Our controller (runs 2 and 6) | 217 | 23 / 14 | 44 / 129 | 0 / 7 |
+  | NVIDIA's (runs 5 and 7) | 536 | 27 / 26 | 43 / 434 | 0 / 6 |
+  | The expert, 256 through each | 0 | - | - | - |
+
+  Through ours F = 136 and S = 44: a possible gain of 101.8 episodes where 52 were needed (run 2 42.3,
+  run 6 59.5). The 136 are 43% of our pair's 319 failures. The two other rules for "stopped" give
+  F = 133 and 136 through ours.
+- **What the stops look like** (seen after the gate): in 97 of the 173 with a raised arm GR00T had lined
+  up for the other hand than the expert uses on that layout. Those stops are 23 to 53 cm to the side of
+  the expert's hand's spot (5th to 95th percentile, median 43); the other 76 are 7 to 16 (median 9).
+- **The pilot, step 2, and its rule, set before it runs:**
+  - The robot walks to a wrong stop through normal physics, stands there for 2.5 s, and is given back to
+    the expert ([detour.py](../src/pi_wbc/stage3/detour.py)). The stops are GR00T's own 173
+    ([wrong_stops.json](../results/walk_fix/wrong_stops.json)), drawn among those with the layout's
+    expert hand. In half of them the torso already leans, since the recordings' table doesn't say.
+  - 96 unused training layouts (13000-13095) through our controller of seed 1, at the expert's settings
+    of run 2's demonstrations.
+  - An episode counts if the robot meets step 1's stall rule in the second before the correction. Of
+    the first 32 that count, by layout seed, at least 29 must reach the expert's hand's spot (within 6 cm
+    to the side when the arm rises) and be judged a success within the usual 60 s.
+- **Why the expert's hand and not the nearer one:** the correction has to agree with the 1,000
+  demonstrations, where the layout decides the hand.
+- **What to be careful with:** 81% is still an assumption. The 37 episodes that realigned by themselves
+  were solved 62% of the time; at that rate the possible gain is 68 episodes. A correction may also
+  teach a change of hand and not only a better stance, which step 4 has to tell apart.
+- **Cost:** no GPU time so far; the pilot is a few minutes on one GPU. Files:
+  [results/walk_fix/](../results/walk_fix/).
 
 ## Open items
 
