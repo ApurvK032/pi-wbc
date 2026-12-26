@@ -5,9 +5,10 @@ robot walks to such a stop through normal physics, stands still for `HOLD` steps
 is the expert's own stance given back to it: from that step on every command is the expert's
 correction. The wrong stops are real ones: where GR00T stood relative to its target
 (results/walk_fix/wrong_stops.json), drawn per layout among those whose layout has the same expert
-hand. Half of them are held with the torso already leaning, as the expert holds it once it is
-at the table. From there the correction is the expert's small steps (`align_obj`) if its own stance
-is within 45 cm; otherwise the robot straightens up and walks (`walk_obj`), as the expert would.
+hand. Some are held with the torso already leaning, as the expert holds it once it is at the
+table: where GR00T leaned, if the file says so (D-083), else in half of the layouts (the pilots).
+From there the correction is the expert's small steps (`align_obj`) if its own stance is within
+45 cm; otherwise the robot straightens up and walks (`walk_obj`), as the expert would.
 
 Nothing else changes: the same phases, checks and time limits, the wrong walk included.
 """
@@ -39,7 +40,8 @@ def draw(stops: dict[str, list[dict]], seed: int, side: str) -> dict:
     rng = np.random.default_rng([0x57_09, seed])
     pool = stops["L" if side == "left" else "R"]
     s = pool[int(rng.integers(len(pool)))]
-    return {"ahead": s["ahead"], "left": s["left"], "lean": bool(rng.random() < 0.5)}
+    coin = bool(rng.random() < 0.5)
+    return {"ahead": s["ahead"], "left": s["left"], "lean": s.get("lean", coin)}
 
 
 class DetourExpert(Expert):

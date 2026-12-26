@@ -14,6 +14,7 @@
 #   choose    the first 1,000 that qualify, and the clip of each (scripts/correction_manifest.py)
 #   render    the head camera at 50 frames per second, clips only
 #   export    GR00T's dataset layout, its own statistics, and its own loader on 40 episodes
+#   sampler   which frames each training run will draw, by GR00T's own sampling code (D-083)
 #
 # Results: logs/export/pi_wbc_g1_corrections_v1_50fps (the dataset), logs/walk_fix/corrections*.json,
 # recordings in logs/dataset/corrections-v1, videos and four contact sheets in
@@ -38,7 +39,9 @@ SET=logs/export/pi_wbc_g1_corrections_v1_50fps
 cd "${SLURM_SUBMIT_DIR}" || exit 1
 [ -f "${RUN}/model_2999.pt" ] || { echo "no checkpoint: ${RUN}/model_2999.pt"; exit 1; }
 [ -x "${GROOT}/.venv/bin/python" ] || { echo "no GR00T environment at ${GROOT}/.venv"; exit 1; }
-[ -e "${OUT}/corrections-check.json" ] && { echo "the dataset is finished: ${SET}"; exit 1; }
+DEMOS=logs/export/pi_wbc_g1_pick_place_train_v1_50fps
+[ -s "${DEMOS}/meta/relative_stats.json" ] || { echo "no demonstrations at ${DEMOS}"; exit 1; }
+[ -e "${OUT}/corrections-sampler.json" ] && { echo "the dataset is finished: ${SET}"; exit 1; }
 
 COMMIT=${PIWBC_COMMIT:-$(git rev-parse HEAD)}
 SNAP=logs/snapshots/${SLURM_JOB_ID}
@@ -46,6 +49,8 @@ git worktree add --detach --quiet "${SNAP}" "${COMMIT}" || exit 1
 trap 'git worktree remove --force "${SNAP}"' EXIT
 export PYTHONPATH="${PWD}/${SNAP}/src${PYTHONPATH:+:${PYTHONPATH}}"
 echo "commit ${COMMIT:0:7}, run from a copy at ${SNAP}"
+grep -q '"lean"' "${SNAP}/results/walk_fix/wrong_stops.json" \
+    || { echo "the wrong stops don't say where GR00T leaned (D-083)"; exit 1; }
 echo "node $(hostname -s), GPU $(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader)"
 mkdir -p "${OUT}"
 
@@ -94,5 +99,8 @@ step statistics "${SET}/meta/relative_stats.json" 'Computing statistics for acti
 step check "${OUT}/corrections-check.json" '^\[groot\] [0-9]+ episodes passed' \
     groot "${SNAP}/scripts/check_groot_dataset.py" --dataset "${SET}" --episodes 40 \
     --out "${OUT}/corrections-check.json"
+step sampler "${OUT}/corrections-sampler.json" '^\[sampler\]' \
+    groot "${SNAP}/scripts/groot_sampler_trace.py" --dataset "${DEMOS}" "${SET}" --seeds 42 43 \
+    --out "${OUT}/corrections-sampler.json"
 echo "CORRECTIONS: the dataset is ready, $(du -shL "${SET}" | cut -f1) in ${SET}"
 echo "done; $(date '+%T')"

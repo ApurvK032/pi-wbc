@@ -92,6 +92,7 @@ items at the [end](#open-items)):
 | [D-080](#d-080-the-recordings-pass-their-gate-the-pilot-sends-the-expert-to-gr00ts-own-wrong-stops-2026-12-26) | The recordings pass their gate; the pilot sends the expert to GR00T's own wrong stops | 2026-12-26 |
 | [D-081](#d-081-the-first-pilot-says-stop-a-second-one-measures-what-a-wrong-stop-costs-2026-12-26) | The first pilot says stop; a second one measures what a wrong stop costs | 2026-12-26 |
 | [D-082](#d-082-the-second-pilot-passes-the-training-data-is-the-correction-alone-2026-12-26) | The second pilot passes; the training data is the correction alone | 2026-12-26 |
+| [D-083](#d-083-checks-before-the-training-how-gr00t-stood-how-a-correction-ends-and-what-is-drawn-2026-12-26) | Checks before the training: how GR00T stood, how a correction ends, and what is drawn | 2026-12-26 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2836,6 +2837,38 @@ items at the [end](#open-items)):
   [correction_manifest.py](../scripts/correction_manifest.py),
   [corrections.sbatch](../msi/jobs/corrections.sbatch). Both pilots' numbers are from their printed
   output; the result files are still on the cluster.
+
+## D-083: Checks before the training: how GR00T stood, how a correction ends, and what is drawn (2026-12-26)
+
+- **What:** a second review of D-082 before any training. The clips, their number and the two recipes stay.
+  Three checks are added, each with its rule set before its result.
+  1. **How GR00T stood at its wrong stops.** The pilots leaned the torso in half of the layouts by a coin
+     toss. The closed-loop dumps hold the joints, so
+     [stall_posture.py](../scripts/stall_posture.py) measures the waist at each of the 173 stops, and each
+     stop then keeps GR00T's own lean (more than 0.14 rad, half of the expert's). If more than 10% are
+     neither upright nor leaning (0.07 to 0.21 rad), two postures are not enough and the recording waits.
+  2. **How a correction ends.** D-082 leaves out what follows the raise because the robot should by then
+     stand as in a demonstration. Until now only its distance to the side was checked. The same script
+     compares the second pilot's corrections with the 1,000 demonstrations when the arm begins to rise:
+     where the target is, heading, pelvis height, waist and arms. Each must lie within the demonstrations'
+     middle 98% in at least 90% of the corrections; if not, whole episodes are considered again.
+  3. **What the training draws.** [groot_sampler_trace.py](../scripts/groot_sampler_trace.py) runs GR00T's
+     own sampling code for both seeds, without pictures. Every quarter of the training must hold at
+     least half of the corrections' overall share, and no 1,000 steps in a row may be without any.
+     A trial with the demonstrations' lengths and guessed clip lengths passes: 18.5% of the samples are
+     corrections (17 to 20% by quarter), at most 366 steps go by without any, and the first 15 steps of a
+     clip, one interval between GR00T's calls, are drawn about 10,000 times. The data job repeats it
+     with the real lengths.
+- **A correction to D-080:** the 173 stops come from 95 of the 256 validation layouts. The corrections use
+  other layouts, and only where the robot stood relative to the target, but the validation layouts have
+  thereby shaped the training data. Step 4 of D-079 is therefore a screening: whether to run the test.
+  What the fix gains can only be claimed from the 232 unused test layouts. Their paired analysis is written
+  before they are run, and both models' gains and the joint interval are reported whatever they are.
+- **What to be careful with:** a gain would be the gain of this data as a whole. Telling the correction's
+  content apart from simply having 1,000 more clips of the approach would need a third set, of ordinary
+  clips of equal length. That is left for later. D-058 (twice the demonstrations, no gain shown) only makes
+  the simpler explanation less likely.
+- **Cost:** no GPU time; the posture check takes minutes on the cluster.
 
 ## Open items
 

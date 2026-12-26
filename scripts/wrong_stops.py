@@ -5,7 +5,8 @@ Takes the stalls of runs 2 and 6 through our controller that never realigned
 the left (m). The stall file holds the distance from the nearer hand's spot, which leaves two
 possible places; the stance table of the same pass (scripts/vla_stance.py) says where the robot
 stood when its arm came up, and the nearer of the two is taken. Episodes that never raised an arm
-are left out, since nothing tells the two places apart.
+are left out, since nothing tells the two places apart. With `--posture` (scripts/stall_posture.py)
+each stop also says whether GR00T's torso leaned there.
 
     python scripts/wrong_stops.py --stalls results/walk_fix/stalls.json.gz \\
         --pairs results/stage5/pairs --out results/walk_fix/wrong_stops.json
@@ -48,10 +49,20 @@ def stops_of(name: str, stalls: list[dict], stances: list[dict], spots: dict) ->
     return out
 
 
+def add_lean(stops: list[dict], posture: dict) -> None:
+    """Each stop's own lean, from GR00T's measured waist pitch there."""
+    pitch = {(s["run"], s["seed"]): s["waist"][2] for s in posture["stops"]}
+    if set(pitch) != {(s["run"], s["seed"]) for s in stops}:
+        raise ValueError("the posture file is of other stops")
+    for s in stops:
+        s["lean"] = pitch[s["run"], s["seed"]] > posture["lean_rad"]
+
+
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     parser.add_argument("--stalls", type=Path, required=True)
     parser.add_argument("--pairs", type=Path, required=True)
+    parser.add_argument("--posture", type=Path, default=None)
     parser.add_argument("--out", type=Path, required=True)
     args = parser.parse_args()
     data = provenance.load_json(args.stalls)
@@ -60,6 +71,9 @@ def main() -> None:
     for name in RUNS:
         stances = json.loads((args.pairs / f"{name}-stance.json").read_text())["episodes"]
         stops += stops_of(name, data["episodes"][name], stances, spots)
+    if args.posture is not None:
+        add_lean(stops, json.loads(args.posture.read_text()))
+        print(f"{sum(s['lean'] for s in stops)} of them leaning")
     provenance.save_json(args.out, {"spots": spots, "stops": stops})
     other = sum(s["hand"] != s["expert_hand"] for s in stops)
     print(f"{len(stops)} wrong stops; {other} lined up for the other hand than the expert's")
