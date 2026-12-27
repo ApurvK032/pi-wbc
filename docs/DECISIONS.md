@@ -96,6 +96,7 @@ items at the [end](#open-items)):
 | [D-084](#d-084-gr00t-leans-at-its-wrong-stops-the-corrections-end-almost-like-the-demonstrations-2026-12-26) | GR00T leans at its wrong stops; the corrections end almost like the demonstrations | 2026-12-26 |
 | [D-085](#d-085-the-end-of-the-clips-is-judged-joint-by-joint-and-by-size-on-the-clips-themselves-2026-12-26) | The end of the clips is judged joint by joint, and by size, on the clips themselves | 2026-12-26 |
 | [D-086](#d-086-the-1000-corrections-are-made-and-two-trainings-use-them-2026-12-26) | The 1,000 corrections are made, and two trainings use them | 2026-12-26 |
+| [D-087](#d-087-how-the-new-models-are-compared-with-the-old-ones-fixed-before-they-are-trained-2026-12-26) | How the new models are compared with the old ones, fixed before they are trained | 2026-12-26 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2970,6 +2971,33 @@ items at the [end](#open-items)):
 - **A mistake on the way:** the first job stopped after the export, because it called GR00T's statistics script
   without naming its arguments. The second one kept the finished steps and did the rest.
 - **Cost:** about 2 h of an A40 for the first job and 4 minutes for the second.
+
+## D-087: How the new models are compared with the old ones, fixed before they are trained (2026-12-26)
+
+- **What:** [walk_fix_compare.py](../scripts/walk_fix_compare.py) holds the whole analysis of D-079's steps 4
+  and 5. It was written while runs 8 and 9 waited in the queue.
+- **The gain** is the new model's success rate minus the old one's of the same training seed: run 8 against
+  run 2, run 9 against run 6. Same layouts, same two sampling seeds, shared judge, checkpoint 20,000.
+  The mean over both seeds gets a 95% interval by resampling whole layouts, all eight episodes of a layout
+  together (100,000 times).
+- **Validation** (40000-40255) decides only whether the test is run: both gains above zero, a mean of at least 5
+  points and an interval above zero, as in D-079. Nothing is claimed from it (D-083).
+- **Test** (60768-60999, unused): the corrections helped if the interval is above zero and both gains are.
+  The size is the mean gain with its interval, not whether it reaches 5 points. Both gains and the
+  interval are reported whatever they are.
+- **The old models' validation passes are D-068's.** The evaluation code changed since then only by the harder
+  conditions of part D, which are off here. The test runs all four models anew. The new models are
+  evaluated on an A40, as the old ones were.
+- **What it can see,** simulated with each layout solved as often as runs 2 and 6 solved it: the interval is
+  about 3.4 points wide to each side. With no true gain the validation rule almost never passes, and with
+  8 points it passes in 96% of the cases. **With a true gain of 5 points it passes in only about half.**
+  A STOP therefore doesn't show that corrections are useless.
+- **Beside it, deciding nothing:** how often each model stopped in the wrong place, what it did next, and
+  whether its failures came before or after an arm rose
+  ([walk_fix_stalls.py](../scripts/walk_fix_stalls.py), D-079's rule for a stop).
+- **What to be careful with:** the interval is about other layouts, for these four models. Two training seeds
+  can't say how much another training would differ.
+- **Cost:** none. The four validation passes will take about 4 h of an A40.
 
 ## Open items
 
