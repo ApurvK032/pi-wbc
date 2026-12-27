@@ -95,6 +95,7 @@ items at the [end](#open-items)):
 | [D-083](#d-083-checks-before-the-training-how-gr00t-stood-how-a-correction-ends-and-what-is-drawn-2026-12-26) | Checks before the training: how GR00T stood, how a correction ends, and what is drawn | 2026-12-26 |
 | [D-084](#d-084-gr00t-leans-at-its-wrong-stops-the-corrections-end-almost-like-the-demonstrations-2026-12-26) | GR00T leans at its wrong stops; the corrections end almost like the demonstrations | 2026-12-26 |
 | [D-085](#d-085-the-end-of-the-clips-is-judged-joint-by-joint-and-by-size-on-the-clips-themselves-2026-12-26) | The end of the clips is judged joint by joint, and by size, on the clips themselves | 2026-12-26 |
+| [D-086](#d-086-the-1000-corrections-are-made-and-two-trainings-use-them-2026-12-26) | The 1,000 corrections are made, and two trainings use them | 2026-12-26 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2939,6 +2940,36 @@ items at the [end](#open-items)):
 - **What to be careful with:** this can show a mismatch, not that the clips are harmless. Longer clips don't
   help with the bent elbows of D-084, which are at the correction's start.
 - **Cost:** no GPU time.
+
+## D-086: The 1,000 corrections are made, and two trainings use them (2026-12-26)
+
+- **What was made:** the expert corrected one of GR00T's wrong stops on 1,440 unused training layouts
+  and solved 1,301 (shared judge). 1,098 realigned, raised the arm once and succeeded; the first 1,000
+  (layouts 14000-15303) are the dataset. Together 384,536 frames, a clip 8.0 s long (median, 3.3 to
+  16.1); 722 for the right hand and 278 for the left; 990 leaning. All 96 replays passed D-042's check.
+- **How the clips end (D-085's rule): they stay as they are.** No quantity lay further outside the
+  demonstrations than allowed. Closest was the heading with the right hand: 0.70 degrees outside at the
+  95th percentile in the first 15 frames of the reach, where 1 was allowed.
+- **What that rule lets through:** by share alone, D-083's 90% would fail here too. The right elbow lies
+  within the demonstrations' middle 98% in 77.7% of the clips when the raise ends and in 75.2% just after;
+  for the waist's roll it is 77.7% when the raise begins. These are frequent but small differences.
+- **What the trainings will draw (D-083's rule): passed for both seeds.** Traced with GR00T's own sampler:
+
+  | Seed | Corrections among the samples | By quarter | Longest stretch without any | Allowed |
+  |---|---:|---|---:|---:|
+  | 42 | 18.7% | 16.9, 18.5, 19.3, 20.3% | 417 steps | under 1,000 |
+  | 43 | 18.7% | 18.8, 17.5, 18.6, 19.8% | 255 steps | under 1,000 |
+
+  Every clip is seen in both. GR00T's own loader read 40 of the clips without a fault.
+- **The trainings:** run 8 is run 2's recipe (seed 42) and run 9 run 6's (seed 43), with this dataset
+  beside the unchanged 1,000 demonstrations and nothing else changed: 20,000 steps, batch 64. Checkpoint 20,000
+  is the one judged, as for runs 2 and 6.
+- **What to be careful with:** at equal steps, each ordinary frame is seen 18.7% less often than in runs 2 and
+  6, which can cost something by itself. A gain could also come from more data of any kind, which this
+  comparison can't rule out (D-083).
+- **A mistake on the way:** the first job stopped after the export, because it called GR00T's statistics script
+  without naming its arguments. The second one kept the finished steps and did the rest.
+- **Cost:** about 2 h of an A40 for the first job and 4 minutes for the second.
 
 ## Open items
 

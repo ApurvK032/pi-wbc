@@ -2,7 +2,7 @@
 
 Work in progress. The plan and its rules are in [D-079](../../docs/DECISIONS.md), the first result and
 the pilot in D-080. The pilot said stop; D-081 has its result and the rule of a second one,
-which passed (D-082). D-083 to D-085 check the training data's design before it is made.
+which passed (D-082). D-083 to D-085 check the training data's design before it is made, and D-086 says what was made.
 
 | File | What it holds | Made by |
 |---|---|---|
