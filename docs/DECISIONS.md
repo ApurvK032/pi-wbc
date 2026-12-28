@@ -97,6 +97,7 @@ items at the [end](#open-items)):
 | [D-085](#d-085-the-end-of-the-clips-is-judged-joint-by-joint-and-by-size-on-the-clips-themselves-2026-12-26) | The end of the clips is judged joint by joint, and by size, on the clips themselves | 2026-12-26 |
 | [D-086](#d-086-the-1000-corrections-are-made-and-two-trainings-use-them-2026-12-26) | The 1,000 corrections are made, and two trainings use them | 2026-12-26 |
 | [D-087](#d-087-how-the-new-models-are-compared-with-the-old-ones-fixed-before-they-are-trained-2026-12-26) | How the new models are compared with the old ones, fixed before they are trained | 2026-12-26 |
+| [D-088](#d-088-the-trainings-run-in-two-parts-and-the-remaining-jobs-may-use-either-kind-of-gpu-2026-12-28) | The trainings run in two parts, and the remaining jobs may use either kind of GPU | 2026-12-28 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2998,6 +2999,25 @@ items at the [end](#open-items)):
 - **What to be careful with:** the interval is about other layouts, for these four models. Two training seeds
   can't say how much another training would differ.
 - **Cost:** none. The four validation passes will take about 4 h of an A40.
+
+## D-088: The trainings run in two parts, and the remaining jobs may use either kind of GPU (2026-12-28)
+
+- **What:** to shorten the wait in the cluster's queue, each training is split into two jobs. The first is
+  cut by its time limit and the second continues from the last saved checkpoint. Run 8's parts asked for an
+  L40S. Run 9's parts and all four validation passes may now use an L40S or an A40.
+- **This changes D-087,** which said the new models are evaluated on an A40 as the old ones were. It was
+  decided before any result of runs 8 or 9 was seen.
+- **What that can cost:** the validation may compare a new model on one GPU with an old one on the other. Run
+  2 solved 173 of 256 on an L40S and 177 and 180 on an A40. Run 5 solved 65 on an L40S and 79 and 84 on an
+  A40, and why is not known (D-068). The validation only decides whether the test is run. The test runs
+  all four models anew, and each new model must run on the same kind of GPU as the old one it is compared with.
+- **What the split does to the data:** when GR00T continues, it draws anew with the seed plus the step. Traced
+  with its own sampler for both seeds cut at step 10,000: 17 to 18% corrections in each part, at most 437 steps
+  without any. For run 9 also cut at 8,000, 14,000 and 16,000, since a faster card gets further: at worst (16,000)
+  its last 4,000 steps hold 12.7%, about 17% over the whole run. D-083's rule still passes.
+- **Time limits:** 5 h 15 min for each part of run 9, because an A40 needs about 4 h 40 min for 10,000 steps
+  (0.61 steps per second, against 0.93 on an L40S).
+- **Cost:** no extra GPU time beyond the steps after the last checkpoint, which are done twice.
 
 ## Open items
 
