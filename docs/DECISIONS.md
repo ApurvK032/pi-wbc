@@ -98,6 +98,7 @@ items at the [end](#open-items)):
 | [D-086](#d-086-the-1000-corrections-are-made-and-two-trainings-use-them-2026-12-26) | The 1,000 corrections are made, and two trainings use them | 2026-12-26 |
 | [D-087](#d-087-how-the-new-models-are-compared-with-the-old-ones-fixed-before-they-are-trained-2026-12-26) | How the new models are compared with the old ones, fixed before they are trained | 2026-12-26 |
 | [D-088](#d-088-the-trainings-run-in-two-parts-and-the-remaining-jobs-may-use-either-kind-of-gpu-2026-12-28) | The trainings run in two parts, and the remaining jobs may use either kind of GPU | 2026-12-28 |
+| [D-089](#d-089-validation-passed-the-corrected-models-solve-6-points-more-so-the-test-is-run-2026-12-29) | Validation passed: the corrected models solve 6 points more, so the test is run | 2026-12-29 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -3018,6 +3019,30 @@ items at the [end](#open-items)):
 - **Time limits:** 5 h 15 min for each part of run 9, because an A40 needs about 4 h 40 min for 10,000 steps
   (0.61 steps per second, against 0.93 on an L40S).
 - **Cost:** no extra GPU time beyond the steps after the last checkpoint, which are done twice.
+
+## D-089: Validation passed: the corrected models solve 6 points more, so the test is run (2026-12-29)
+
+- **What:** D-087's comparison on the validation layouts, 256 layouts and two passes per model:
+
+  | Training seed | Without corrections | With corrections | Gain |
+  |---|---|---|---:|
+  | 42 | run 2: 177 and 180 | run 8: 192 and 182 | +3.3 points |
+  | 43 | run 6: 176 and 172 | run 9: 194 and 200 | +9.0 points |
+
+  The mean gain is **6.2 points (95% interval 2.5 to 9.9)**. Both gains are above zero, the mean is at least 5
+  and the interval is above zero, so the rule says go to the test. Nothing is claimed from these layouts: the
+  corrections were modelled on stops seen on them (D-083).
+- **Same kind of GPU after all:** all four new passes ran on A40s, like the old ones, so D-088's caution about
+  the validation doesn't apply. The test is submitted for A40s only.
+- **Did the walk improve?** Looked at after the verdict, with no rule set for it. The arm was raised more than 6 cm
+  to the side of the spot in 97 and 100 of 512 episodes before, and in 25 and 22 now: 14.6 points less often
+  (11.4 to 18.0).
+- **Why the gain is smaller than that:** from within 6 cm to the side the new models solve no more than the old ones (78
+  and 80%, against 82 and 80%), and run 8 misses the grasp more often (27 times against 12). The count of
+  D-079's stops needs the per-step state on the cluster and is still to be made.
+- **The test:** layouts 60768-60999, all four models anew, two passes each, D-087's rule.
+- **Cost:** 9 h 50 min of an A40 and 6 h 20 min of L40S for the two trainings, 3 h 26 min of A40 for the four
+  passes; the test should take about 6.5 h. Files: [results/walk_fix/](../results/walk_fix/).
 
 ## Open items
 

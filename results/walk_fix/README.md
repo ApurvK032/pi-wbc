@@ -3,7 +3,7 @@
 Work in progress. The plan and its rules are in [D-079](../../docs/DECISIONS.md), the first result and
 the pilot in D-080. The pilot said stop; D-081 has its result and the rule of a second one,
 which passed (D-082). D-083 to D-085 check the training data's design before it is made, and D-086 says what
-was made. D-087 fixes how the new models are compared with the old ones, before they exist.
+was made. D-087 fixes how the new models are compared with the old ones, before they exist. D-089 has the validation's result.
 
 | File | What it holds | Made by |
 |---|---|---|
@@ -14,3 +14,5 @@ was made. D-087 fixes how the new models are compared with the old ones, before 
 | [corrections-handoff.json](corrections-handoff.json) | How the clips end, beside the demonstrations, joint by joint | [raise_handoff.py](../../scripts/raise_handoff.py), on the cluster, commit 04b4f68 |
 | [corrections-sampler.json](corrections-sampler.json) | What each training will draw | [groot_sampler_trace.py](../../scripts/groot_sampler_trace.py), on the cluster, commit 4b6b29a |
 | [wrong_stops.json](wrong_stops.json) | The 173 stops through our controller that were never corrected and had a raised arm, as places relative to the target, with GR00T's lean | [wrong_stops.py](../../scripts/wrong_stops.py) |
+| [validation/](validation/) | Runs 8 and 9 on the validation layouts, two passes each, with where they stood when an arm rose | [groot_closed_loop.sbatch](../../msi/jobs/groot_closed_loop.sbatch), on the cluster, commit 4b6b29a |
+| [validation.json](validation.json) | The comparison with runs 2 and 6 and its verdict. The count of wrong stops covers only runs 2 and 6 so far | [walk_fix_compare.py](../../scripts/walk_fix_compare.py) |
