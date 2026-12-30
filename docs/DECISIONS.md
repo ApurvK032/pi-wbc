@@ -3044,6 +3044,39 @@ items at the [end](#open-items)):
 - **Cost:** 9 h 50 min of an A40 and 6 h 20 min of L40S for the two trainings, 3 h 26 min of A40 for the four
   passes; the test should take about 6.5 h. Files: [results/walk_fix/](../results/walk_fix/).
 
+## D-090: The test confirms it: correction clips raise GR00T's success by 8 points (2026-12-30)
+
+- **What:** D-087's comparison on the test layouts, 60768-60999, which nothing had used before. 232 layouts, all four
+  models run anew, two passes each:
+
+  | Training seed | Without corrections | With corrections | Gain |
+  |---|---|---|---:|
+  | 42 | run 2: 163 and 151 | run 8: 169 and 169 | +5.2 points |
+  | 43 | run 6: 162 and 158 | run 9: 189 and 181 | +10.8 points |
+
+  The mean gain is **8.0 points (95% interval 4.2 to 11.7)**, from 68.3% to 76.3% solved. Both gains and the interval
+  are above zero, so by the rule fixed before the models existed **the corrections helped**.
+- **What the interval covers:** these four models on other layouts. Two training seeds can't say how much a third
+  training would gain, and the two gains here differ by a factor of two.
+- **How the failures changed**, looked at after the verdict, with no rule set and no allowance for looking at six kinds
+  (episodes of 928 before and after, with the paired difference in points):
+
+  | Failure | Before | After | Difference (95% interval) |
+  |---|---:|---:|---|
+  | knocked another object | 120 | 102 | -1.9 (-4.5 to 0.6) |
+  | ran out of time | 100 | 61 | -4.2 (-7.1 to -1.4) |
+  | missed the grasp | 34 | 38 | +0.4 (-1.4 to 2.3) |
+  | knocked the target | 28 | 5 | -2.5 (-3.8 to -1.3) |
+  | dropped it | 12 | 7 | -0.5 (-1.6 to 0.4) |
+  | wrong bin | 0 | 7 | +0.8 (0.2 to 1.4) |
+
+  Knocking over another object is now the largest group, 102 of the 220 failures left. The validation's drop in it
+  (5.2 points) did not repeat clearly here.
+- **Not measured:** where the robot stood when an arm rose. That table needs the expert's recordings of the same
+  layouts, and the job wasn't given any. The count of D-079's stops can still be made from the per-step state on the cluster.
+- **Cost:** one job of about 6.5 h; all eight passes ran on the same A40 node, from commit 4b6b29a. Files:
+  [results/walk_fix/](../results/walk_fix/).
+
 ## Open items
 
 - The stage 1 design ([STAGE1_DESIGN.md](STAGE1_DESIGN.md)) was accepted on 2026-10-29
