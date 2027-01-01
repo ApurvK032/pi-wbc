@@ -42,5 +42,6 @@ def test_bins_do_not_overlap_objects():
 
 def test_splits_are_disjoint_and_named():
     assert L.split_of(0) == "train" and L.split_of(50_500) == "dev" and L.split_of(60_000) == "test"
+    assert L.split_of(61_000) == "test2" == L.split_of(61_999)
     with pytest.raises(ValueError):
         L.split_of(55_000)

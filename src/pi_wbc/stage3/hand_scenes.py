@@ -32,6 +32,10 @@ SIDEWAYS = 0.45  # m, the target to the left or right of the pelvis, at most
 YAW = 0.6  # rad away from facing the table, at most
 MARGIN_PX = 8  # an object's centre counts as in the picture this far inside its edge
 SETS = {"train": (16_000, 40_000), "pairs": (45_000, 46_000), "natural": (46_000, 47_000)}
+PAIRED = ("train", "pairs")
+# the way up to the table, for the reader that runs beside GR00T (D-096): the `train` layouts again
+WALK_LAYOUTS = (16_000, 28_000)
+WALK_X, WALK_Y = (0.25, 3.0), (-1.0, 1.0)  # m: pelvis to the table's front edge; to the side
 STREAM = 0x4A_4D  # rng stream id, so scenes never share random numbers with layouts or looks
 POSTURES = Path(__file__).parents[3] / "results/walk_fix/hand_gate/postures.npz"
 
@@ -212,6 +216,24 @@ def make(group: str, seeds: range, postures: dict) -> tuple[list[dict], dict]:
                 name = f"{seed}-{round(100 * d):03d}{which}"
                 out.append(scene(name, group, member, pose, d, moved, postures))
     return out, tally
+
+
+def make_walk(seeds: range, postures: dict, view: int = 0) -> list[dict]:
+    """One picture per layout from anywhere between the start and the table. Half of them look about
+    where the target is; the others look anywhere, so that many do not show it. `distance` is how
+    far ahead the target is, below zero if it is behind. Another `view` is another pose."""
+    out = []
+    for seed in seeds:
+        rng = np.random.default_rng([STREAM, seed, 1 + view])
+        lay = L.sample(seed)
+        tx, ty, _ = lay.object_pos(lay.target_object)
+        x, y = -float(rng.uniform(*WALK_X)), float(rng.uniform(*WALK_Y))
+        toward = math.atan2(ty - y, tx - x) + float(rng.uniform(-0.5, 0.5))
+        yaw = toward if rng.random() < 0.5 else float(rng.uniform(-math.pi / 2, math.pi / 2))
+        pose = Pose(x, y, yaw, int(rng.integers(len(postures["torso"]))))
+        ahead = math.cos(yaw) * (tx - x) + math.sin(yaw) * (ty - y)
+        out.append(scene(f"{seed}-walk", "walk", lay, pose, ahead, None, postures))
+    return out
 
 
 def to_layout(s: dict) -> L.Layout:

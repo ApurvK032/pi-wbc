@@ -38,13 +38,14 @@ shift
 SIF=${PIWBC_SIF:-$HOME/containers/pi-wbc.sif}
 GROOT=third_party/Isaac-GR00T-n1d6
 PORT=$((20000 + SLURM_JOB_ID % 10000))
+CODE=${PIWBC_CODE:-.}  # another checkout of this repository whose scripts to run
 cd "${SLURM_SUBMIT_DIR}" || exit 1
 export HF_HUB_OFFLINE=1
 [ -d "${MODEL}" ] || { echo "no checkpoint at ${MODEL}"; exit 1; }
 echo "code $(git rev-parse --short HEAD); GR00T $(git -C "${GROOT}" rev-parse --short HEAD);" \
     "model ${MODEL}; node $(hostname -s); $(date '+%F %T')"
 nvidia-smi --query-gpu=name,memory.total,driver_version --format=csv,noheader
-apptainer exec --nv "${SIF}" "${GROOT}/.venv/bin/python" scripts/groot_server.py \
+apptainer exec --nv "${SIF}" "${GROOT}/.venv/bin/python" "${CODE}/scripts/groot_server.py" \
     --model-path "${MODEL}" --embodiment-tag UNITREE_G1 --host 127.0.0.1 --port "${PORT}" &
 SERVER=$!
 trap 'kill ${SERVER} 2>/dev/null' EXIT
@@ -54,7 +55,7 @@ for _ in $(seq 120); do  # up once its port answers (loading the model takes abo
     sleep 5
 done
 evaluate() {
-    apptainer exec --nv "${SIF}" .venv/bin/python scripts/vla_eval.py --policy groot \
+    apptainer exec --nv "${SIF}" .venv/bin/python "${CODE}/scripts/vla_eval.py" --policy groot \
         --host 127.0.0.1 --port "${PORT}" --viz none "$@"
 }
 if [ -z "${PIWBC_POLICY_SEEDS:-}" ]; then
@@ -84,7 +85,7 @@ for P in ${PIWBC_POLICY_SEEDS}; do
     echo "pass with sampling seed ${P}: ${RESULT}; per-step state in ${DUMP}; $(date '+%F %T')"
     evaluate "${ARGS[@]}" --policy-seed "${P}" --dump "${DUMP}" --dump-images 0 || { STATUS=1; continue; }
     if [ -n "${PIWBC_STANCE_RECORDINGS:-}" ]; then
-        apptainer exec "${SIF}" .venv/bin/python scripts/vla_stance.py --result "${RESULT}" \
+        apptainer exec "${SIF}" .venv/bin/python "${CODE}/scripts/vla_stance.py" --result "${RESULT}" \
             --dump "${DUMP}" --recordings "${PIWBC_STANCE_RECORDINGS}" \
             --out "$(dirname "${OUT}")/${NAME}-stance.json" || STATUS=1
     fi

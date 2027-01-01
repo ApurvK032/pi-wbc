@@ -105,6 +105,7 @@ items at the [end](#open-items)):
 | [D-093](#d-093-gr00t-does-not-know-which-hand-to-use-and-it-copied-the-experts-bad-withdrawal-2026-12-31) | GR00T does not know which hand to use, and it copied the expert's bad withdrawal | 2026-12-31 |
 | [D-094](#d-094-the-camera-test-can-the-picture-show-which-hand-to-use-and-how-it-will-be-read-2027-01-01) | The camera test: can the picture show which hand to use, and how it will be read | 2027-01-01 |
 | [D-095](#d-095-the-camera-test-passed-the-picture-shows-which-hand-to-use-and-gr00t-ignores-a-hand-named-in-words-2027-01-01) | The camera test passed: the picture shows which hand to use, and GR00T ignores a hand named in words | 2027-01-01 |
+| [D-096](#d-096-the-hand-goes-into-the-instruction-the-data-the-reader-the-steering-test-and-the-rules-2027-01-01) | The hand goes into the instruction: the data, the reader, the steering test and the rules | 2027-01-01 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -3233,6 +3234,49 @@ items at the [end](#open-items)):
 - **A failed first try:** the first job stopped after five minutes because its container could not see the models on scratch storage.
   The second one was told where they are, and the job script now does this itself; that change has not run on the cluster yet.
 - **Cost:** 70 minutes on one A40, and 5 minutes for the first try. Files: [results/walk_fix/hand_gate/](../results/walk_fix/hand_gate/).
+
+## D-096: The hand goes into the instruction: the data, the reader, the steering test and the rules (2027-01-01)
+
+- **What:** D-095's next step, written before any of it ran on the cluster. Runs 10 and 11 repeat runs 8 and 9 (seeds 42 and 43) with
+  "with your left hand" or "with your right hand" in the instruction. At run time a small reader gets the hand from the picture.
+- **New test layouts first:** 61000-61999 are set aside (`test2`); 60000-60999 are used up. The comparison takes 61000-61499.
+- **The data** ([hand_cue_dataset.py](../scripts/hand_cue_dataset.py)): the same 1,000 demonstrations and 1,000 clips, nothing recorded or rendered
+  again. Only the text columns change, so the trainings draw the same frames in the same order as runs 8 and 9 (the job
+  checks it) and differ from them only in the words.
+  - One episode in ten never names a hand. The others name the expert's from some frame on and keep it; clips from their first.
+  - **A change to the plan agreed in round 4,** which named the hand only from a distance around the one used at run time. In 604
+    demonstrations the side of the robot's heading on which the target is gives the hand away in 95% at 1.25 m (balanced),
+    90% at 1.5 m, 80% at 2.0 m and 54% at 2.6 m. Words that come at 1.25 m repeat what the picture shows, and GR00T
+    could go on ignoring them. So half of the demonstrations that name a hand do it **from their first frame**, where only the words tell. The other
+    half do it from a distance drawn between 1.0 and 1.5 m.
+- **The reader** ([hand_reader.py](../src/pi_wbc/stage3/hand_reader.py)): D-094's two networks, trained again, and a third that works out how far ahead
+  the target is. It sees the picture through GR00T's own image encoder, which no training changes, and takes the
+  target from the instruction's words. At the first policy call with the target in the picture 1.25 m ahead or nearer, the
+  hand is named, once. 12,000 more still pictures from all along the way teach it what "not yet" looks like.
+- **Rules, in this order; each one stops what follows:**
+  1. **The reader is ready** if on the camera test's pairs at 1.25 m at least 80% are right; and if in 200 demonstrations the hand is named before
+     the arm rises in at least 95%, with the target then really 0.9 to 1.6 m ahead in at least 95%, and is the expert's in
+     at least 80% (balanced). Otherwise no training.
+  2. **The words steer** ([hand_steer.py](../scripts/hand_steer.py)) if, on 128 unused development layouts (50500-50627), each run with both hands named and the same
+     sampling seed, the share that followed both minus the share that reversed both has a 95% interval above zero, and is above
+     zero in each model. Every layout counts. Also shown for the 60 with 12 cm of room on both sides. Otherwise no
+     validation: first a check that the words arrive, then perhaps demonstrations of both hands on the same layouts.
+  3. **Validation** (40000-40255, two passes, hand read from the picture, against runs 8 and 9's passes of D-089): both gains above zero and a mean of at
+     least 3 points. It only decides whether the test is run.
+  4. **Test** (61000-61499, all four models anew, two passes): naming the hand helped if the 95% interval of the mean gain and both gains are
+     above zero ([hand_cue_compare.py](../scripts/hand_cue_compare.py)). Both gains and the interval are reported whatever they are.
+- **What the rules can see,** simulated with layouts as varied as runs 8 and 9 found them: with no true gain the validation
+  passes in 4% and the test in 2%. With 3 points they pass in 48% and 69%, with 4 in 70% and 91%, with 5 in 87% and 98%.
+  D-093 put the choice of hand at 4 to 7 points, and the reader's mistakes cost about 2 of them (D-095), so **a real but
+  small gain may well be stopped at the validation.**
+- **For free from the steering runs:** each layout is run with either hand, so they also say what the reader's, the expert's and always the
+  right hand would have solved.
+- **Checked on a laptop:** the instruction changes at the right frame and nothing else does; both jobs from end to end with stand-ins for the
+  container, the renderer, GR00T and the simulator, but with GR00T's real server code between the evaluation's client and the
+  reader. A stand-in model that ignores the words is stopped at step 2. **Not run for real:** the reader's training, the changed
+  evaluation loop. The first job runs that loop for 15 seconds with run 8 before it says that the training can start.
+- **Cost, roughly:** 1 h for the first job ([hand_cue_prepare.sbatch](../msi/jobs/hand_cue_prepare.sbatch)); 6 h of an L40S or 9 h of an A40 for each training; 5.5 h of an
+  A40 for steering and validation ([hand_cue_eval.sbatch](../msi/jobs/hand_cue_eval.sbatch)); about 14 h of an A40 for the test, whose job is written if it is reached.
 
 ## Open items
 

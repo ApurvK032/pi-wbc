@@ -168,7 +168,7 @@ def main() -> None:
                     errors.append(camera_error(back[i, :3], back[i, 3:],
                                                *H.camera(poses[i], postures, lk[i])))  # fmt: skip
                     base = x["name"][:-1]
-                    if x["group"] == "natural":
+                    if x["group"] not in H.PAIRED:
                         continue
                     if base not in waiting:
                         waiting[base] = (x, rgb[i].copy())

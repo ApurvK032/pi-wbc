@@ -10,7 +10,9 @@ episodes it loads the whole episode through `LeRobotEpisodeLoader` (parquet plus
 frame; the loader itself asserts one frame per row), and checks:
 
 - every state and action group has the size modality.json gives, and equals the parquet's slice;
-- the language is the episode's instruction (tasks.jsonl and meta/pi_wbc.json agree);
+- the language is the episode's instruction (tasks.jsonl and meta/pi_wbc.json agree) in
+  every frame; where the dataset names the hand from some frame on (D-096), the frames before it
+  must be without it and the ones from there with it, in the samples GR00T trains on too;
 - the frames GR00T decodes (torchcodec) equal ffmpeg's at the same indices (first, middle and
   last), and where the video changes most between two frames GR00T's frame equals ffmpeg's same
   frame and not the next one, so rows and frames line up (not off by one);
@@ -80,8 +82,11 @@ def main() -> None:
                 assert got.shape == (n, s["end"] - s["start"]), (kind, key, got.shape)
                 want = np.stack(raw[column].to_numpy())[:, s["start"] : s["end"]]
                 assert np.array_equal(got, want), (kind, key)
-        text = df["language.annotation.human.task_description"].iloc[0]
-        assert text == tasks[int(raw["task_index"].iloc[0])] == ours[i]["instruction"], text
+        plain, cue = ours[i]["instruction"], ours[i].get("cue") or {"frame": None}
+        first = n if cue["frame"] is None else cue["frame"]
+        words = [plain] * first + [f"{plain} with your {cue.get('hand')} hand"] * (n - first)
+        assert df["language.annotation.human.task_description"].tolist() == words
+        assert [tasks[int(k)] for k in raw["task_index"]] == words
         # frames: GR00T's decode against ffmpeg's, at three places
         idx = [0, n // 2, n - 1]
         video = args.dataset / info["video_path"].format(
@@ -100,14 +105,15 @@ def main() -> None:
         off = [float(np.abs(mine - pair[1]).mean())]
         assert max(same) < 1.0 and at_k < 1.0 and off[0] > 3 * at_k + 0.5, (same, at_k, off)
         # training samples: action chunks of the config's horizon at the first and last full step
-        for step in (0, n - horizon):
+        for step in sorted({0, n - horizon, *(k for k in (first - 1, first)
+                                              if 0 <= k <= n - horizon)}):  # fmt: skip
             vla = extract_step_data(df, step, configs, EmbodimentTag.UNITREE_G1)
             for key, a in vla.actions.items():
                 s = modality["action"][key]
                 assert a.shape == (horizon, s["end"] - s["start"]), (key, a.shape)
-            assert len(vla.images["ego_view"]) == 1 and vla.text == text
+            assert len(vla.images["ego_view"]) == 1 and vla.text == words[step]
         report["checked"].append({
-            "episode_index": i, "seed": ours[i]["seed"], "rows": n,
+            "episode_index": i, "seed": ours[i]["seed"], "rows": n, "hand_from": cue["frame"],
             "frame_diff_vs_ffmpeg": [round(x, 3) for x in same],
             "frame_diff_at_largest_change_vs_next": [round(at_k, 3), round(off[0], 2)],
         })  # fmt: skip

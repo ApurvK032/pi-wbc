@@ -124,6 +124,15 @@ parser.add_argument(
     "its next call (up to --execute - 1 steps later), to test the policy from the stance the "
     "recording reached; the recordings must be made through the same --low-level",
 )
+parser.add_argument(
+    "--hand-cue",
+    choices=["read", "expert", "left", "right"],
+    default=None,
+    help="with --policy groot behind scripts/groot_server.py and PIWBC_HAND_READER: name the hand "
+    "in the instruction once the reader sees the target --cue-distance ahead or nearer (D-096): "
+    "the hand it reads from the picture, the one the expert would use, or always this one",
+)
+parser.add_argument("--cue-distance", type=float, default=1.25, help="m, by the reader")
 add_launcher_args(parser)
 args, overrides = parser.parse_known_args()
 
@@ -150,6 +159,8 @@ from pi_wbc import provenance  # noqa: E402
 from pi_wbc.stage3 import appearance as A  # noqa: E402
 from pi_wbc.stage3 import conditions as C  # noqa: E402
 from pi_wbc.stage3 import export as E  # noqa: E402
+from pi_wbc.stage3 import hand_cue as HC  # noqa: E402
+from pi_wbc.stage3 import hand_scenes as H  # noqa: E402
 from pi_wbc.stage3 import layout as L  # noqa: E402
 from pi_wbc.stage3.judge import Judge, JudgeParams  # noqa: E402
 from pi_wbc.stage3.navigate import DEFAULT as NAV  # noqa: E402
@@ -293,6 +304,10 @@ class GrootPolicy:
         if self._call("seed", {"seed": seed}).get("seed") != seed:
             raise RuntimeError("the policy server did not take the seed")
 
+    def hand(self, images, targets: list[str]) -> dict:
+        """Which hand, and how far ahead the target is (groot_server.py's reader, D-096)."""
+        return self._call("hand", {"images": images, "targets": targets})
+
     def act(self, images, state, texts, frame: int, horizon: int) -> np.ndarray:
         m = E.modality()
         obs = {
@@ -331,6 +346,8 @@ def main() -> None:
               else GrootPolicy(args.host, args.port))  # fmt: skip
     if args.policy_seed is not None and args.policy != "groot":
         raise ValueError("--policy-seed goes with --policy groot")
+    if args.hand_cue is not None and args.policy != "groot":
+        raise ValueError("--hand-cue goes with --policy groot")
     approach = None
     if args.approach_recordings is not None:
         if args.policy != "groot" or FPS != 50:
@@ -436,6 +453,10 @@ def main() -> None:
             gain = torch.tensor([x.gain for x in looks], device=dev)
             tint = torch.tensor([x.tint for x in looks], device=dev)
             texts = [lay.instruction for lay in lays]
+            cues, told_at = None, {}
+            if args.hand_cue is not None:
+                hands = [H.hand_of(lay) for lay in lays]
+                cues = HC.Cues(args.hand_cue, texts, hands, args.cue_distance)
             obs = venv.get_observations()
             judge = Judge(lays, scene_state()[2], judge_params)
             chunk = None
@@ -461,6 +482,15 @@ def main() -> None:
                         state = tt(robot.data.joint_pos)[:, joint_ids].cpu().numpy()
                         tc = time.perf_counter()
                         seen = state if state_shift is None else state + state_shift
+                        asked = [] if cues is None else cues.waiting()
+                        if asked:  # the robots that have not been told a hand yet
+                            answer = policy.hand(images[asked], [cues.targets[i] for i in asked])
+                            for i in cues.take(k, asked, answer):  # where it was told, to compare
+                                told_at[i] = (
+                                    (tt(robot.data.root_pos_w)[i] - origins[i]).cpu().tolist(),
+                                    tt(robot.data.root_quat_w)[i].cpu().tolist(),
+                                )
+                            texts = cues.texts
                         chunk = policy.act(images, seen, texts, k, args.execute + 1)
                         call_s += time.perf_counter() - tc
                         calls += 1
@@ -549,7 +579,14 @@ def main() -> None:
                                     **arrays)  # fmt: skip
             for i in range(m):
                 r = judge.result(i)
-                results.append({"seed": seeds[i], "instruction": texts[i], **r})
+                row = {"seed": seeds[i], "instruction": texts[i], **r}
+                if cues is not None:
+                    c = cues.given[i]
+                    row["cue"] = None if c is None else {
+                        **vars(c), "expert": cues.expert[i], "pelvis": told_at[i][0],
+                        "pelvis_quat": told_at[i][1],
+                    }  # fmt: skip
+                results.append(row)
                 print(f"[vla] seed {seeds[i]}: {r['label']:13s} at {r['time_s']:5.1f} s "
                       f"({r['ended_by']}) '{texts[i]}'", flush=True)  # fmt: skip
             if args.arm_hold > 0:
@@ -575,6 +612,8 @@ def main() -> None:
             "num_envs": n,
             "snap_velocity": args.snap_velocity,
             "policy_seed": args.policy_seed,
+            "hand_cue": args.hand_cue,
+            "cue_distance": args.cue_distance if args.hand_cue else None,
             "max_s": args.max_s, "judge": judge_params.__dict__,
             "render_seed": args.render_seed, "episodes": len(results), "success": ok,
             "success_ci95": [lo, hi], "labels": labels, "results": results,

@@ -5,7 +5,8 @@ table lies in x 0..0.6 m and y -0.6..0.6 m, its top 0.75 m up. A layout is drawn
 integer seed and fixes the robot's start, the three objects on the table (of five), the two bins
 at the table's ends, the target object and bin, and the instruction.
 
-Seed ranges are frozen (D-035): train 0-49,999, development 50,000-50,999, test 60,000-60,999.
+Seed ranges are frozen (D-035): train 0-49,999, development 50,000-50,999, test 60,000-60,999. The
+test range was used up by the walk fix (D-090): 61,000-61,999 are a second one, set aside in D-096.
 """
 
 from __future__ import annotations
@@ -15,7 +16,8 @@ from dataclasses import asdict, dataclass
 
 import numpy as np
 
-SPLITS = {"train": (0, 50_000), "dev": (50_000, 51_000), "test": (60_000, 61_000)}
+SPLITS = {"train": (0, 50_000), "dev": (50_000, 51_000), "test": (60_000, 61_000),
+          "test2": (61_000, 62_000)}  # fmt: skip
 
 TABLE_TOP = 0.75
 TABLE_SIZE = (0.6, 1.2, TABLE_TOP)  # depth (x), width (y), height
