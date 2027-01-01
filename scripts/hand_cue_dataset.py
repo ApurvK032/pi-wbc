@@ -3,9 +3,10 @@
 Reads a dataset written by scripts/export_dataset.py and writes the same one with other words: each
 episode keeps its plain instruction up to a frame and has the expert's hand in it from there on
 (pi_wbc.stage3.hand_cue says when). Nothing else changes. Pictures, joints and commands are the same
-bytes: videos are hard links (they take no room), the parquet files get two new text columns, and
-GR00T's statistics are copied, since they hold no text. So a training on the result draws the
-same frames in the same order as one on the original, and differs from it only in the words.
+bytes: videos are hard links (they take no room; copies if the output is on another mount), the
+parquet files get two new text columns, and GR00T's statistics are copied, since they hold no text.
+So a training on the result draws the same frames in the same order as one on the original, and
+differs from it only in the words.
 
 A demonstration needs its recording, for how far the robot was from the target; a correction clip
 starts at the table and does not.
@@ -17,6 +18,7 @@ starts at the table and does not.
 
 import argparse
 import collections
+import errno
 import json
 import os
 import shutil
@@ -54,6 +56,16 @@ def cue_of(episode: dict, recordings: Path | None, frame_step: int) -> dict:
     return {"frame": frame, "hand": hand, "distance": round(when, 4)}
 
 
+def link(old: Path, new: Path) -> None:
+    """A hard link, or a copy where the two places are not on one mount."""
+    try:
+        os.link(old, new)
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+        shutil.copyfile(old, new)
+
+
 def write_episode(job: dict) -> None:
     import pyarrow as pa
     import pyarrow.parquet as pq
@@ -72,7 +84,7 @@ def write_episode(job: dict) -> None:
         k = table.column_names.index(name)
         table = table.set_column(k, table.field(k), pa.array(tasks))
     pq.write_table(table, new / E.DATA_PATH.format(**where))
-    os.link(old / E.VIDEO_PATH.format(**where), new / E.VIDEO_PATH.format(**where))
+    link(old / E.VIDEO_PATH.format(**where), new / E.VIDEO_PATH.format(**where))
 
 
 def main() -> None:

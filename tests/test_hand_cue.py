@@ -1,6 +1,7 @@
 """The hand in the instruction (D-096): when it is named, in the data and at run time, and the two
 rules that judge it."""
 
+import errno
 import json
 import sys
 from pathlib import Path
@@ -168,6 +169,16 @@ def test_only_the_words_change(tmp_path, monkeypatch, clip):
         assert (old / "meta" / name).read_bytes() == (new / "meta" / name).read_bytes()
     with pytest.raises(SystemExit):
         D.main()  # the folder exists now
+
+
+def test_a_video_on_another_mount_is_copied(tmp_path, monkeypatch):
+    def no_link(old, new):
+        raise OSError(errno.EXDEV, "Invalid cross-device link")
+
+    (tmp_path / "a").write_bytes(b"video")
+    monkeypatch.setattr(D.os, "link", no_link)
+    D.link(tmp_path / "a", tmp_path / "b")
+    assert (tmp_path / "b").read_bytes() == b"video"
 
 
 def test_a_dataset_with_another_hand_is_refused():

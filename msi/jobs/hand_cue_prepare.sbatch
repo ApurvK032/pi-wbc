@@ -66,9 +66,15 @@ echo "commit ${COMMIT:0:7}, run from a copy at ${SNAP}; GR00T $(git -C "${GROOT}
 echo "node $(hostname -s), GPU $(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader)"
 echo "models ${RUN8} and ${RUN9}"
 mkdir -p "${OUT}/scenes" "${PIC}" || exit 1
-# folders on scratch, also behind links, which the container does not see by itself
-BIND="${PIC},$(readlink -f "${RUN8}"),$(readlink -f "${RUN9}")"
-for d in "${DEMOS}" "${CLIPS}" "${RECORDINGS}"; do BIND+=",$(readlink -f "$d")"; done
+# Folders on scratch, also behind links, which the container does not see by itself. Only those: a
+# folder at home that is bound once more is a mount of its own, and no hard link leaves a mount.
+BIND=${PIC}
+HOME_IS=$(readlink -f "${HOME}")
+for d in "${RUN8}" "${RUN9}" "${DEMOS}" "${CLIPS}" "${RECORDINGS}"; do
+    d=$(readlink -f "$d")
+    [[ "$d" = "${HOME_IS}"/* ]] || BIND+=",$d"
+done
+echo "bound into the container: ${BIND}"
 export APPTAINER_BIND="${BIND}${APPTAINER_BIND:+,${APPTAINER_BIND}}"
 apptainer exec "${SIF}" sh -c 'for f; do [ -e "$f" ] || { echo "the container does not see $f"; exit 1; }; done' \
     sh "${RUN8}/config.json" "${RUN9}/config.json" "${DEMOS}/meta" "${CLIPS}/meta" "${RECORDINGS}" \
@@ -132,7 +138,9 @@ step trial "${OUT}/trial.json" '^\[reader\] asked as' \
 step reader "${OUT}/reader.json" '^(\[reader\]|HAND READER)' reader "${OUT}/reader.pt"
 grep -q '"ready": true' "${OUT}/reader.json" || { echo "STOP: the reader is not ready; no training"; exit 1; }
 loop() {
-    PIWBC_HAND_READER="${OUT}/reader.pt" PIWBC_CODE="${SNAP}" bash "${SNAP}/msi/jobs/groot_closed_loop.sbatch" \
+    # the evaluation waits for ever for a server that has died, so it gets half an hour
+    PIWBC_HAND_READER="${OUT}/reader.pt" PIWBC_CODE="${SNAP}" \
+        timeout 30m bash "${SNAP}/msi/jobs/groot_closed_loop.sbatch" \
         "${RUN8}" --fps 50 --execute 15 --num-envs 4 --seeds 50100-50103 --low-level ours --max-s 15 \
         --hand-cue read --policy-seed 1 --out "${OUT}/loop.json"
 }
