@@ -101,6 +101,7 @@ items at the [end](#open-items)):
 | [D-089](#d-089-validation-passed-the-corrected-models-solve-6-points-more-so-the-test-is-run-2026-12-29) | Validation passed: the corrected models solve 6 points more, so the test is run | 2026-12-29 |
 | [D-090](#d-090-the-test-confirms-it-correction-clips-raise-gr00ts-success-by-8-points-2026-12-30) | The test confirms it: correction clips raise GR00T's success by 8 points | 2026-12-30 |
 | [D-091](#d-091-the-gain-came-from-the-walk-wrong-stops-fell-from-23-to-7-so-what-is-left-is-the-arms-work-2026-12-31) | The gain came from the walk: wrong stops fell from 23% to 7%, so what is left is the arm's work | 2026-12-31 |
+| [D-092](#d-092-why-gr00t-knocks-other-objects-over-the-check-and-how-it-will-be-read-2026-12-31) | Why GR00T knocks other objects over: the check, and how it will be read | 2026-12-31 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -3098,6 +3099,30 @@ items at the [end](#open-items)):
 - **What is left:** 199 of the 220 failures come after an arm rose, about half of them another object knocked over. Another walk
   correction could win little; the next step should be about the reach and the grasp.
 - **Cost:** seconds on a login node, no GPU. Files: [results/walk_fix/](../results/walk_fix/).
+
+## D-092: Why GR00T knocks other objects over: the check, and how it will be read (2026-12-31)
+
+- **What:** another object knocked over is the largest failure left (D-090). [knock_check.py](../scripts/knock_check.py)
+  finds, from the per-step state on the cluster, when each object is first touched, which part of the robot touches
+  it, and whether the hand came down where the scripted expert's does. No simulation and no GPU.
+- **Known already from the result files,** for the two models with corrections on the validation and test layouts
+  (1,952 episodes, 181 knocks):
+  - 112 end the episode while an arm is up and the target not yet placed, 68 after it was placed, 1 in the walk.
+  - The first kind is a matter of space. With another object within 14 cm of the target it happens in 68 of 388
+    episodes, at 14-16 cm in 23 of 320, and beyond that in 21 of 1,244. Objects are never closer than 12 cm.
+  - The second kind is a matter of the far bin: 64 of the 68. That is where the expert's own withdrawal pushes
+    objects (D-076), and GR00T learned from that expert.
+- **How it will be read, fixed before the per-step state is looked at:**
+  - **After the placing:** if at least two thirds of the knocks follow a fast flip of the shoulder, GR00T has
+    copied the expert's withdrawal, and the expert's movement is what to fix.
+  - **In the reach:** if more than half come from a hand aimed at the wrong object or more than the expert's own
+    spread too near to the touched one, and knocked episodes drift over that limit at least twice as often as
+    solved ones with an object as near, the aim is at fault, and corrections of the hand are what to try. If more than half
+    touch a neighbour although the hand came down where the expert's does, or before it came down, the path or
+    the choice of hand is at fault, and that is the expert's to change. Otherwise no single cause is named.
+- **What it can't do:** it describes; only a training can show that a fix helps. At most 5.7 points can come from the
+  first kind and 3.5 from the second.
+- **Before any new training:** the test layouts 60000-60999 are all used now. New ones have to be set aside first.
 
 ## Open items
 
