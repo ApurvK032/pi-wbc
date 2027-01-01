@@ -103,6 +103,7 @@ items at the [end](#open-items)):
 | [D-091](#d-091-the-gain-came-from-the-walk-wrong-stops-fell-from-23-to-7-so-what-is-left-is-the-arms-work-2026-12-31) | The gain came from the walk: wrong stops fell from 23% to 7%, so what is left is the arm's work | 2026-12-31 |
 | [D-092](#d-092-why-gr00t-knocks-other-objects-over-the-check-and-how-it-will-be-read-2026-12-31) | Why GR00T knocks other objects over: the check, and how it will be read | 2026-12-31 |
 | [D-093](#d-093-gr00t-does-not-know-which-hand-to-use-and-it-copied-the-experts-bad-withdrawal-2026-12-31) | GR00T does not know which hand to use, and it copied the expert's bad withdrawal | 2026-12-31 |
+| [D-094](#d-094-the-camera-test-can-the-picture-show-which-hand-to-use-and-how-it-will-be-read-2027-01-01) | The camera test: can the picture show which hand to use, and how it will be read | 2027-01-01 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -3161,6 +3162,43 @@ items at the [end](#open-items)):
 - **What is not known:** whether the head camera shows early enough which hand the rule wants. The rule turns on a few
   centimetres beside the target. If it can't be seen, no number of demonstrations teaches it, and the expert needs a rule that can.
 - **Cost:** a few minutes on a login node. Files: [results/walk_fix/knocks/](../results/walk_fix/knocks/).
+
+## D-094: The camera test: can the picture show which hand to use, and how it will be read (2027-01-01)
+
+- **What:** before GR00T is taught to choose the hand (D-093), one job asks whether the head camera shows it early enough,
+  and whether GR00T already follows "with your left hand". Written before any picture was made; planned with Codex.
+- **Why not on the demonstrations' pictures:** there the robot already walks toward the spot of the hand it will use. Which side
+  of its heading the target is on gives the hand in 93% at 1.25 m (604 demonstrations, balanced), with no look at the other objects.
+- **The pictures** ([hand_scenes.py](../src/pi_wbc/stage3/hand_scenes.py)): the robot's place and heading are drawn without regard to the
+  hand, over the range the expert's walks cover. They come in pairs: everything is the same but one other object, moved to a legal
+  place that reverses the expert's hand. 35,168 pictures to learn from, 757 pairs from each of 0.6, 1.0, 1.25 and 1.5 m, and 1,000 ordinary
+  layouts from each. Layouts 16000-39999, 45000-45999 and 46000-46999, all from the training range and not used before.
+- **The classifier** ([hand_probe.py](../src/pi_wbc/stage3/hand_probe.py)) reads what run 8's image encoder hands on, and is told the target. One
+  network finds the objects, bins and table in the picture; another works out the hand from those places. The same is done with the
+  features after the language model, for the report only.
+- **The rule:**
+  - **Control:** from 0.6 m, on pairs with every object in the picture, at least 80% right. If not: **INCONCLUSIVE**, the classifier may be too weak.
+  - **PASS:** on all pairs from 1.25 m at least 80% right, and more than a classifier that knows only the target's position, the
+    robot's heading and the distance (95% interval above zero, whole pairs resampled; on pairs it can only reach 50%).
+  - Otherwise **FAIL**.
+  - Reported beside it, without a say: the other distances, pairs with both right, pairs 2 cm or more from the rule's threshold, ordinary layouts.
+- **How hard 80% is:** the expert's rule turns on 12 cm of room, and in 46% of the pairs' pictures the room is within 2 cm of where the
+  rule changes its mind. Worked out from the true places with errors of 1, 2 and 4 pixels (and 0, 2 and 3 degrees in
+  the heading), 92, 86 and 81% are right at 1.25 m. A FAIL therefore says "not to about 2 cm", not "nothing is visible".
+- **The instruction test** ([hand_prompt.py](../scripts/hand_prompt.py)): runs 8 and 9 get 256 ordinary pictures from 1.25 m with the plain instruction,
+  with either hand named, and with another object as the target (does this way of asking move it at all?). Same picture, joints and
+  sampling noise. The instruction counts as **steering** if, in both models, "right" against "left" turns the robot toward the asked
+  stance (interval above zero) by at least a quarter of the difference the expert would make.
+- **What follows:** PASS: the hand goes into the existing demonstrations' instructions, from a point in the walk on, and two
+  models are trained. FAIL: no hand from the camera; whether "always right" is worth a training is decided then. INCONCLUSIVE: a better
+  classifier first. If the instruction already steers, a closed-loop test comes before any training.
+- **Settled on the way:** the instruction can change inside an episode. GR00T's loader (9b37aa1) looks up the text at every row
+  and takes the one of the sampled step.
+- **Tried here:** on the same made-up features, with 5,834 pictures to learn from, a single network that learned everything from
+  them reached 69% at 1.25 m and the two networks 79%. With 17,570, half the planned number, the two reached 88%, and 83% at
+  0.6 m. Real features may be harder or easier. All steps ran on a laptop with stand-ins
+  for the renderer and GR00T; neither was run for real. The job first does 64 pictures of each set and stops if anything is wrong.
+- **Cost:** one job on a 48 GB GPU, about an hour by a rough guess (limit 3 hours), and some GB of pictures on scratch storage.
 
 ## Open items
 

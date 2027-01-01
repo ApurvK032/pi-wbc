@@ -21,3 +21,4 @@ result, D-090 the test's and D-091 how the walk changed.
 | [test.json](test.json) | The final comparison and its verdict | [walk_fix_compare.py](../../scripts/walk_fix_compare.py) |
 | [validation-stalls.json.gz](validation-stalls.json.gz), [test-stalls.json.gz](test-stalls.json.gz) | Where and when each robot of those passes first stopped in the wrong place, as in stalls.json.gz | [walk_fix_stalls.py](../../scripts/walk_fix_stalls.py), on the cluster, commit ba6f02d |
 | [knocks/](knocks/) | When, with what and with which hand other objects were knocked over: one row per episode, and the tables (D-093) | [knock_check.py](../../scripts/knock_check.py), measured on the cluster, commit 1896ca3 |
+| [hand_gate/postures.npz](hand_gate/postures.npz) | 400 postures from the expert's walks, one per demonstration, for the camera test's pictures (D-094) | [hand_scenes.py](../../src/pi_wbc/stage3/hand_scenes.py) `make_postures`, on recordings of train-v1 |
