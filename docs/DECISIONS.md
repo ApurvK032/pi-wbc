@@ -3146,8 +3146,9 @@ items at the [end](#open-items)):
   Runs 2 and 6 show the same: +12.8 (4.3 to 21.4) and +9.5 (-0.1 to 19.0). The test layouts agree, with a smaller
   difference. At the combined 16.5 points, always using the expert's hand would be worth about 7 points, and
   about 4 by the test layouts alone.
-- **The hand goes with where the walk stops.** The two hands' spots are 35 cm apart. On validation, runs 8 and 9 raised
-  the arm whose spot was nearer in all 982 episodes that raised one. This does not show which was settled first. An
+- **The hand goes with where the walk stops.** The two hands' spots are 35 cm apart. On validation, runs 8 and 9 worked
+  with the hand whose spot was nearer when an arm came up, in all 982 episodes that raised one (the working hand is the
+  palm that came closest to the target over the episode). This does not show which was settled first. An
   earlier version of this entry gave D-069's hand-over as the evidence (the expert's hand in 1,018 of 1,018). That was
   wrong: GR00T takes over there only after the expert's arm has begun to rise.
 - **Room on the side of the hand it used** (1,889 episodes): with 12 cm or more 86% are solved and 2.8% knock another
