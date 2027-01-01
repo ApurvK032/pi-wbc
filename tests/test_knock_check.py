@@ -116,6 +116,20 @@ def test_a_knock_is_measured_at_its_touch(monkeypatch):
     assert s["reach_cause"]["early"] == 1
 
 
+def test_the_hands_are_compared_on_layouts_that_saw_both():
+    def row(seed, hand, label):
+        return {"seed": seed, "hand": hand, "expert_hand": "right", "label": label, "arm_up": 1,
+                "knock": None}  # fmt: skip
+
+    rows = [row(1, "right", "success"), row(1, "left", "dropped"), row(1, "left", "success"),
+            row(2, "right", "success"), row(3, "left", "dropped")]  # fmt: skip
+    out = K.by_hand([*rows, {**row(4, None, "timed_out"), "arm_up": None}])
+    assert out["the expert's hand"] == {"episodes": 2, "solved": 2, "reach": 0}
+    assert out["the other hand"] == {"episodes": 3, "solved": 1, "reach": 0}
+    assert out["same_layout"]["layouts"] == 1
+    assert out["same_layout"]["gain"] == pytest.approx(50)
+
+
 def test_a_dump_of_another_run_is_refused(monkeypatch):
     lay, track = episode()
     monkeypatch.setattr(K, "entry", lambda *a: None)

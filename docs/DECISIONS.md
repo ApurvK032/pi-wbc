@@ -102,6 +102,7 @@ items at the [end](#open-items)):
 | [D-090](#d-090-the-test-confirms-it-correction-clips-raise-gr00ts-success-by-8-points-2026-12-30) | The test confirms it: correction clips raise GR00T's success by 8 points | 2026-12-30 |
 | [D-091](#d-091-the-gain-came-from-the-walk-wrong-stops-fell-from-23-to-7-so-what-is-left-is-the-arms-work-2026-12-31) | The gain came from the walk: wrong stops fell from 23% to 7%, so what is left is the arm's work | 2026-12-31 |
 | [D-092](#d-092-why-gr00t-knocks-other-objects-over-the-check-and-how-it-will-be-read-2026-12-31) | Why GR00T knocks other objects over: the check, and how it will be read | 2026-12-31 |
+| [D-093](#d-093-gr00t-does-not-know-which-hand-to-use-and-it-copied-the-experts-bad-withdrawal-2026-12-31) | GR00T does not know which hand to use, and it copied the expert's bad withdrawal | 2026-12-31 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -3123,6 +3124,37 @@ items at the [end](#open-items)):
 - **What it can't do:** it describes; only a training can show that a fix helps. At most 5.7 points can come from the
   first kind and 3.5 from the second.
 - **Before any new training:** the test layouts 60000-60999 are all used now. New ones have to be set aside first.
+
+## D-093: GR00T does not know which hand to use, and it copied the expert's bad withdrawal (2026-12-31)
+
+- **What:** D-092's check, read by its rule, for the two models with corrections (1,952 episodes, 181 knocks):
+  - **After the placing, 68 knocks.** All follow a fast flip of the shoulder, all at the far bin, nearly always a finger. By
+    the rule, the expert's withdrawal is what to fix. The flip alone is not the cause: it happens in 1,532 of the 1,558
+    episodes that placed the target, as in the expert's own.
+  - **In the reach, 98 knocks.** In 65 the object was touched before the hand came down and in 8 although it came
+    down right: 73 of 98. By the rule, the path or the choice of hand is at fault, not the aim.
+- **The choice of hand, looked at afterwards.** The expert works with its right hand unless there is under 12 cm of
+  room beside the target on that side and more on the other (D-041). GR00T does not follow this. It uses its left hand
+  in 26%, 26% and 29% of episodes when 0, 1 and 2 objects stand to the right of the target, where the rule gives 48%,
+  18% and 12% (2,000 layouts). In 786 of 1,889 episodes it uses the other hand than the expert would.
+
+  | Runs 8 and 9 | The expert's hand | The other hand | Difference on layouts that saw both (95% interval) |
+  |---|---|---|---|
+  | validation, where it was found | 502 of 570 (88%) | 266 of 412 (65%) | +24.7 points (15.9 to 33.3) |
+  | test, looked at once after that | 452 of 533 (85%) | 256 of 374 (68%) | +8.6 points (0.1 to 17.2) |
+
+  Runs 2 and 6 show the same: +12.8 (4.3 to 21.4) and +9.5 (-0.1 to 19.0). The test layouts agree, with a smaller
+  difference. At the combined 16.5 points, always using the expert's hand would be worth about 7 points, and
+  about 4 by the test layouts alone.
+- **The hand is chosen by the walk.** The two hands' spots are 35 cm apart, and after the expert's walk-up GR00T used the
+  expert's hand in all 1,018 episodes that raised an arm (D-069's runs).
+- **The correction clips did not teach it.** 581 of the 1,000 started nearer to the other hand's spot and moved
+  over to the right one, yet the other hand is used as often as before (42% and 42%). Where the new models
+  corrected a wrong stop themselves, they ended at the expert's hand's spot in 36 of 62 cases. So more clips
+  of the same kind are not an obvious fix.
+- **What is not known:** whether the head camera shows early enough which hand the rule wants. The rule turns on a few
+  centimetres beside the target. If it can't be seen, no number of demonstrations teaches it, and the expert needs a rule that can.
+- **Cost:** a few minutes on a login node. Files: [results/walk_fix/knocks/](../results/walk_fix/knocks/).
 
 ## Open items
 

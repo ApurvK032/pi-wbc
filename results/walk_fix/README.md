@@ -20,3 +20,4 @@ result, D-090 the test's and D-091 how the walk changed.
 | [test/](test/) | Runs 2, 8, 6 and 9 on the test layouts, two passes each | [groot_closed_loop.sbatch](../../msi/jobs/groot_closed_loop.sbatch), on the cluster, commit 4b6b29a |
 | [test.json](test.json) | The final comparison and its verdict | [walk_fix_compare.py](../../scripts/walk_fix_compare.py) |
 | [validation-stalls.json.gz](validation-stalls.json.gz), [test-stalls.json.gz](test-stalls.json.gz) | Where and when each robot of those passes first stopped in the wrong place, as in stalls.json.gz | [walk_fix_stalls.py](../../scripts/walk_fix_stalls.py), on the cluster, commit ba6f02d |
+| [knocks/](knocks/) | When, with what and with which hand other objects were knocked over: one row per episode, and the tables (D-093) | [knock_check.py](../../scripts/knock_check.py), measured on the cluster, commit 1896ca3 |

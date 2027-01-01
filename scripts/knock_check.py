@@ -67,6 +67,7 @@ CAUSES = ("early", "wrong_object", "off_aim", "on_aim")
 PHASES = ("walk", "reach", "carry", "retract")
 NEAR_CM = (12, 14, 16, 20, 30, 70)
 CLOSE = 0.16  # m; an object this near is in the way of the hand
+HANDS = ("the expert's hand", "the other hand")
 _model: dict = {}
 
 
@@ -304,12 +305,6 @@ def summary(rows: list[dict], ref: dict) -> dict:
         near.append({"from_cm": a, "to_cm": b, "episodes": len(mine),
                      "reach": sum(r in at["reach"] for r in mine),
                      "retract": sum(r in at["retract"] for r in mine)})  # fmt: skip
-    hands = {}
-    for same in (True, False):
-        mine = [r for r in rows if r["arm_up"] is not None
-                and (r["hand"] == r["expert_hand"]) == same]  # fmt: skip
-        hands["as the expert" if same else "the other"] = {
-            "episodes": len(mine), "reach": sum(r in at["reach"] for r in mine)}  # fmt: skip
     return {
         "episodes": len(rows), "knocked": len(knocks),
         "phase": {p: len(v) for p, v in at.items()},
@@ -327,8 +322,28 @@ def summary(rows: list[dict], ref: dict) -> dict:
         if knocks else None,
         "drift_cm": {w: {**v, "median": None if v["median"] is None else 100 * v["median"]}
                          for w, v in off.items()},
-        "by_nearest_object": near, "by_hand": hands,
+        "by_nearest_object": near, "by_hand": by_hand(rows),
     }  # fmt: skip
+
+
+def by_hand(rows: list[dict]) -> dict:
+    """Episodes that used the hand the expert would use, and the other ones. `same_layout` compares
+    the two on the layouts where both happened, resampling those layouts (95% interval, points)."""
+    out, layouts = {}, collections.defaultdict(lambda: ([], []))
+    up = [r for r in rows if r["arm_up"] is not None]
+    for r in up:
+        layouts[r["seed"]][r["hand"] != r["expert_hand"]].append(r["label"] == "success")
+    for i, name in enumerate(HANDS):
+        mine = [r for r in up if (r["hand"] != r["expert_hand"]) == bool(i)]
+        knocked = [r for r in mine if r["knock"] is not None]
+        out[name] = {"episodes": len(mine), "solved": sum(r["label"] == "success" for r in mine),
+                     "reach": sum(r["knock"]["phase"] == "reach" for r in knocked)}  # fmt: skip
+    d = np.array([100 * (np.mean(a) - np.mean(b)) for a, b in layouts.values() if a and b])
+    if len(d):
+        means = np.random.default_rng(0).choice(d, (20_000, len(d))).mean(axis=1)
+        out["same_layout"] = {"layouts": len(d), "gain": float(d.mean()),
+                              "ci95": np.percentile(means, [2.5, 97.5]).tolist()}  # fmt: skip
+    return out
 
 
 def part_group(row: dict) -> str:
@@ -361,8 +376,13 @@ def show(name: str, s: dict) -> None:
     for b in s["by_nearest_object"]:
         print(f"   nearest object {b['from_cm']}-{b['to_cm']} cm: {b['episodes']} episodes, "
               f"knocked in the reach {b['reach']}, in the retract {b['retract']}")  # fmt: skip
-    for w, v in s["by_hand"].items():
-        print(f"   hand, {w}: knocked in the reach {v['reach']} of {v['episodes']}")
+    for w in HANDS:
+        v = s["by_hand"][w]
+        print(f"   {w}: {v['episodes']} episodes, solved {v['solved']}, "
+              f"knocked in the reach {v['reach']}")  # fmt: skip
+    if d := s["by_hand"].get("same_layout"):
+        print(f"   the expert's hand against the other on the same {d['layouts']} layouts: "
+              f"{d['gain']:+.1f} points ({d['ci95'][0]:.1f} to {d['ci95'][1]:.1f})")  # fmt: skip
 
 
 def read(path: Path) -> dict:
