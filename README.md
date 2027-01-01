@@ -16,12 +16,12 @@ balanced; a fine-tuned GR00T N1.6 tells it what to do from the head camera.</b><
   <img src="results/stage4/media/groot_pick_and_place.gif" alt="Left: the G1 walks to a table, picks up the blue bottle and drops it in the purple bin. Right: the head-camera pictures GR00T was given during the same episode" width="800">
 </p>
 <p align="center"><em>"Drop the blue bottle into the purple bin." Left: the robot. Right: what GR00T sees.
-One of three successes in five recorded attempts, 2x speed. On 384 layouts it had never seen, it
-succeeds 69.5% of the time.</em></p>
+One of three successes in five recorded attempts, 2x speed. On 384 layouts it had never seen, this
+model succeeds 69.5% of the time (95% CI 64.8-73.9%). The newest models do better.</em></p>
 
-| **69.5%** | **1 fall** | **2.5 m/s** | **3 simulators** |
+| **68% → 76%** | **1 fall** | **2.5 m/s** | **3 simulators** |
 |:---:|:---:|:---:|:---:|
-| of 384 unseen layouts solved by GR00T through this controller (95% CI 64.8-73.9%) | in 66,000 MuJoCo test episodes without kicks, over three training seeds | kicks survived at least 95% of the time by the controller alone, on every training seed | run the same policy without retraining: Isaac Lab, MuJoCo (a close relative of the training physics) and Isaac Sim (PhysX) |
+| of unseen layouts solved by GR00T through this controller, after 1,000 short clips taught it to correct a bad stop (gain 8.0 points, 95% CI 4.2-11.7) | in 66,000 MuJoCo test episodes without kicks, over three training seeds | kicks survived at least 95% of the time by the controller alone, on every training seed | run the same policy without retraining: Isaac Lab, MuJoCo (a close relative of the training physics) and Isaac Sim (PhysX) |
 
 Everything here is simulation. Nothing has run on a real robot.
 
@@ -84,6 +84,33 @@ looked at.</em></p>
 
 Why the models trained through NVIDIA's controller walk up less exactly is still open. Evidence:
 [stage 4](results/stage4/README.md), [stage 5](results/stage5/README.md).
+
+## Fixing the walk
+
+If the walk decides the task, a better walk should raise success. So the scripted expert recorded
+1,000 short clips that start where GR00T tends to stop wrongly and show only the correction: move
+over to the correct spot, then raise the arm. I trained GR00T again with these clips beside the same 1,000
+demonstrations, once for each of my two training seeds, and changed nothing else.
+
+<p align="center">
+<picture>
+  <source media="(prefers-color-scheme: dark)" srcset="results/figures/corrections-dark.png">
+  <img src="results/figures/corrections-light.png" alt="Two bar charts, without and with the correction clips. Layouts solved: 68% to 73% for the first training seed and 69% to 80% for the second. Stopped in the wrong place: 22% to 9% and 24% to 5%" width="820">
+</picture>
+</p>
+<p align="center"><em>232 layouts nothing had used before. Each bar is the mean of two runs of one trained model,
+shown as dots.</em></p>
+
+- **Success rose from 68% to 76%,** a gain of 8.0 points (95% interval 4.2 to 11.7). The two training seeds
+  gained 5.2 and 10.8 points. The rule for calling it a gain was fixed before these models were trained.
+- **The walk is what changed.** The robot stopped in the wrong place, more than 6 cm to the side for a full second, in
+  211 of 928 episodes before and in 66 after.
+- **What is left is the arm's work.** Of the 220 failures that remain, 199 come after an arm goes up, and about
+  half of those knock over another object.
+- **One thing this test can't rule out:** the new models also saw more data. Doubling the ordinary
+  demonstrations had shown no gain, but that was a single training run.
+
+Evidence: [the walk fix](results/walk_fix/README.md).
 
 ## What domain randomization buys
 
@@ -171,7 +198,7 @@ More numbers, plots, ablations and mistakes: **[the project in detail](docs/DETA
 ## How it was tested
 
 - The 384 test layouts were set aside in advance, and GR00T ran on them once, after the model
-  was chosen. Rates come with 95% intervals; controller results use three training seeds.
+  was chosen. The walk fix was tested on 232 others, also unused until then. Rates come with 95% intervals; controller results use three training seeds.
 - An audit of the MuJoCo test bench found eight faults. They were fixed and every published
   bench number was rerun, including one that got worse.
 - [91 decisions](docs/DECISIONS.md) are logged with their reasons and costs, failed ideas included.
@@ -179,7 +206,8 @@ More numbers, plots, ablations and mistakes: **[the project in detail](docs/DETA
 ## Limits
 
 - Simulation only, on flat ground, with plain rendered images and five simple objects.
-- The 69.5% is one training run; the gap between the controllers rests on two runs of each.
+- The 69.5% is one training run; the gap between the controllers and the gain from the correction
+  clips rest on two training runs of each kind.
 - The harder conditions were run with the scripted expert, not with GR00T.
 - Training seeds matter: in normal conditions my three controllers solve 242, 234 and 198 of 256.
 - With 2 m/s kicks, 5% of episodes in PhysX end in a fall, against 0.4% where it was trained.
@@ -211,7 +239,7 @@ and the dataset are not published yet.
 
 | Part | Status |
 |---|---|
-| [Controller](results/stage1/README.md) · [task and demonstrations](results/stage3/README.md) · [GR00T](results/stage4/README.md) · [failure study](results/stage5/README.md) | done |
+| [Controller](results/stage1/README.md) · [task and demonstrations](results/stage3/README.md) · [GR00T](results/stage4/README.md) · [failure study](results/stage5/README.md) · [walk fix](results/walk_fix/README.md) | done |
 | Human motion imitation; π0.5 as a second model | possible later |
 
 ## Credits

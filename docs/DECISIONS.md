@@ -99,6 +99,8 @@ items at the [end](#open-items)):
 | [D-087](#d-087-how-the-new-models-are-compared-with-the-old-ones-fixed-before-they-are-trained-2026-12-26) | How the new models are compared with the old ones, fixed before they are trained | 2026-12-26 |
 | [D-088](#d-088-the-trainings-run-in-two-parts-and-the-remaining-jobs-may-use-either-kind-of-gpu-2026-12-28) | The trainings run in two parts, and the remaining jobs may use either kind of GPU | 2026-12-28 |
 | [D-089](#d-089-validation-passed-the-corrected-models-solve-6-points-more-so-the-test-is-run-2026-12-29) | Validation passed: the corrected models solve 6 points more, so the test is run | 2026-12-29 |
+| [D-090](#d-090-the-test-confirms-it-correction-clips-raise-gr00ts-success-by-8-points-2026-12-30) | The test confirms it: correction clips raise GR00T's success by 8 points | 2026-12-30 |
+| [D-091](#d-091-the-gain-came-from-the-walk-wrong-stops-fell-from-23-to-7-so-what-is-left-is-the-arms-work-2026-12-31) | The gain came from the walk: wrong stops fell from 23% to 7%, so what is left is the arm's work | 2026-12-31 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
