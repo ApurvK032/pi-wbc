@@ -55,9 +55,17 @@ echo "commit ${COMMIT:0:7}, run from a copy at ${SNAP}; GR00T $(git -C "${GROOT}
 echo "node $(hostname -s), GPU $(nvidia-smi --query-gpu=name,driver_version --format=csv,noheader)"
 echo "models ${RUN8} and ${RUN9}"
 mkdir -p "${OUT}" "${PIC}" || exit 1
+# logs/groot can be a link to scratch storage, which the container does not see by itself
+BIND=(-B "${PIC}" -B "$(readlink -f "${RUN8}")" -B "$(readlink -f "${RUN9}")")
+apptainer exec "${BIND[@]}" "${SIF}" \
+    sh -c '[ -s "$1/config.json" ] && [ -s "$2/config.json" ]' sh "${RUN8}" "${RUN9}" \
+    || { echo "the container does not see run 8 or run 9"; exit 1; }
 
 ours() { apptainer exec --nv "${SIF}" .venv/bin/python "${SNAP}/scripts/$1" "${@:2}"; }
-groot() { apptainer exec --nv -B "${PIC}" "${SIF}" "${GROOT}/.venv/bin/python" "${SNAP}/scripts/$1" "${@:2}"; }
+groot() {
+    apptainer exec --nv "${BIND[@]}" "${SIF}" \
+        "${GROOT}/.venv/bin/python" "${SNAP}/scripts/$1" "${@:2}"
+}
 draw() { # a set of scenes, then the renderer's other options
     apptainer exec --nv -B "${PIC}" "${SIF}" .venv/bin/python "${SNAP}/scripts/render_hand_scenes.py" \
         --scenes "${OUT}/scenes/$1.json.gz" --viz none "${@:2}"
