@@ -135,6 +135,24 @@ def frames_of(steps: int, frame_step: int = FRAME_STEP) -> np.ndarray:
     return np.arange(0, steps, frame_step)
 
 
+def clips_of(manifest: dict | None) -> dict[int, tuple[int, int]]:
+    """The part of each episode to show, as (first step, step after the last), where a dataset
+    manifest gives one (D-082); episodes without an entry are shown whole."""
+    clips = (manifest or {}).get("clips", {})
+    return {int(seed): (int(a), int(b)) for seed, (a, b) in clips.items()}
+
+
+def cut(ep: dict, clip: tuple[int, int] | None) -> dict:
+    """A recording's per-step arrays, only the steps of `clip` (all of them if None)."""
+    if clip is None:
+        return ep
+    a, b = clip
+    n = {len(v) for v in ep.values()}
+    if len(n) != 1 or not 0 <= a < b <= min(n):
+        raise ValueError(f"clip {clip} of a recording with {sorted(n)} steps")
+    return {k: v[a:b] for k, v in ep.items()}
+
+
 def episode_arrays(
     ep: dict, meta: dict, frame_step: int = FRAME_STEP
 ) -> tuple[np.ndarray, np.ndarray]:
@@ -153,13 +171,16 @@ def episode_arrays(
     return ep["joint_pos"][k].astype(np.float32), action.astype(np.float32)
 
 
-def episode_table(state, action, episode_index: int, first_index: int, task: int, fps: int = FPS):
-    """One episode's parquet table."""
+def episode_table(
+    state, action, episode_index: int, first_index: int, task: int, fps: int = FPS,
+    ends: bool = True,
+):  # fmt: skip
+    """One episode's parquet table. `ends`: its last row ends the task (not so for a clip)."""
     import pyarrow as pa
 
     n = len(state)
     t = np.arange(n)
-    done = t == n - 1
+    done = (t == n - 1) & ends
     return pa.table({
         "observation.state": pa.array(list(state), type=pa.list_(pa.float32())),
         "action": pa.array(list(action), type=pa.list_(pa.float32())),
@@ -169,7 +190,7 @@ def episode_table(state, action, episode_index: int, first_index: int, task: int
         "index": pa.array((first_index + t).astype(np.int64)),
         "task_index": pa.array(np.full(n, task, dtype=np.int64)),
         TASK_COLUMN: pa.array(np.full(n, task, dtype=np.int64)),
-        "next.reward": pa.array(done.astype(np.float32)),  # every exported episode succeeds
+        "next.reward": pa.array(done.astype(np.float32)),
         "next.done": pa.array(done),
     })  # fmt: skip
 

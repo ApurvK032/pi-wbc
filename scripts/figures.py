@@ -29,6 +29,8 @@ GitHub's light and dark themes):
   walk-up, for the pairs on our controller and on NVIDIA's (D-070).
 - withdrawal: how often the hand touches another object when the expert's withdrawal is computed
   again with parts of the body's motion swapped between the controllers (D-076).
+- corrections: layouts solved and stops in the wrong place on the walk fix's test layouts, each
+  training seed without and with the 1,000 correction clips (D-090, D-091).
 - system: the two layers and what passes between them (a drawing, no data).
 - progress: GR00T's success from the first try to the test layouts, beside the scripted
   expert (D-054 to D-057).
@@ -1065,6 +1067,53 @@ def withdrawal(t, mode):
     plt.close(fig)
 
 
+def corrections(t, mode):
+    """Runs 2 and 6 beside runs 8 and 9, which also learned from the correction clips."""
+    folder = Path("results/walk_fix")
+    stalls = load_json(folder / "test-stalls.json.gz")["episodes"]
+
+    def solved(name):
+        d = load_json(folder / "test" / f"{name}.json")
+        return 100 * d["success"] / d["episodes"]
+
+    def stopped(name):
+        return 100 * sum(e["speed"] is not None for e in stalls[name]) / len(stalls[name])
+
+    pairs = (("run2-ours", "run8-ours"), ("run6-ours", "run9-ours"))
+    panels = (("Layouts solved", solved), ("Stopped in the wrong place", stopped))
+    fig, axes = plt.subplots(1, 2, figsize=(8.8, 3.7), dpi=150, sharey=True)
+    w = 0.36
+    for ax, (title, rate) in zip(axes, panels, strict=True):
+        style(ax, t)
+        ax.grid(axis="x", visible=False)
+        for j, pair in enumerate(pairs):
+            for i, (run, label, key) in enumerate(
+                zip(pair, ("without corrections", "with corrections"), ("muted", "after"),
+                    strict=True)
+            ):  # fmt: skip
+                x = j + (i - 0.5) * (w + 0.03)
+                values = [rate(f"{run}-p{p}") for p in (1, 2)]
+                v = sum(values) / 2
+                ax.bar(x, v, w, color=t[key], linewidth=0, label=label if j == 0 else None)
+                ax.scatter([x - 0.05, x + 0.05], values, s=11, color=t["ink"], linewidth=0,
+                           zorder=3)  # fmt: skip
+                ax.text(x, max(values) + 2.5, f"{v:.0f}%", color=t["ink"], fontsize=10,
+                        ha="center")  # fmt: skip
+                print(f"[corrections] {title}, {run}: {v:.1f}%")
+        ax.set_xticks(range(2), ["first training seed", "second training seed"])
+        ax.set_ylim(0, 107)
+        ax.set_yticks([0, 25, 50, 75, 100], ["0%", "25%", "50%", "75%", "100%"])
+        ax.set_title(title, loc="left", color=t["ink"], fontsize=11, fontweight="bold", pad=8)
+    axes[0].set_ylabel("share of episodes", color=t["ink2"], fontsize=9)
+    leg = fig.legend(*axes[0].get_legend_handles_labels(), loc="lower center", ncol=2,
+                     frameon=False, fontsize=9, bbox_to_anchor=(0.5, 0.0))  # fmt: skip
+    plt.setp(leg.get_texts(), color=t["ink"])
+    fig.patch.set_alpha(0)
+    fig.subplots_adjust(left=0.08, right=0.98, top=0.91, bottom=0.2, wspace=0.08)
+    fig.savefig(OUT / f"corrections-{mode}.png", transparent=True)
+    plt.close(fig)
+
+
 def system(t, mode):
     fig, ax = plt.subplots(figsize=(9.6, 3.5), dpi=150)
     ax.set_xlim(-0.6, 96.6)
@@ -1144,7 +1193,7 @@ def progress(t, mode):
 
 FIGURES = {f.__name__: f for f in (turning, kicks, ablation, tracking, training, engines, falls,
                                     stage3, stance, stops, handover, conditions, failures,
-                                    withdrawal, system, progress)}  # fmt: skip
+                                    withdrawal, corrections, system, progress)}  # fmt: skip
 
 
 def main() -> None:

@@ -88,6 +88,19 @@ items at the [end](#open-items)):
 | [D-076](#d-076-why-our-robots-arm-pushes-other-objects-as-it-withdraws-2026-12-24) | Why our robot's arm pushes other objects as it withdraws | 2026-12-24 |
 | [D-077](#d-077-the-main-test-is-run-again-with-the-larger-smallest-turn-2026-12-24) | The main test is run again with the larger smallest turn | 2026-12-24 |
 | [D-078](#d-078-randomization-decides-the-task-under-delay-and-on-a-slippery-floor-not-elsewhere-2026-12-26) | Randomization decides the task under delay and on a slippery floor, not elsewhere | 2026-12-26 |
+| [D-079](#d-079-the-next-experiment-teach-gr00t-to-correct-a-bad-stop-if-the-recordings-show-that-it-matters-2026-12-26) | The next experiment: teach GR00T to correct a bad stop, if the recordings show that it matters | 2026-12-26 |
+| [D-080](#d-080-the-recordings-pass-their-gate-the-pilot-sends-the-expert-to-gr00ts-own-wrong-stops-2026-12-26) | The recordings pass their gate; the pilot sends the expert to GR00T's own wrong stops | 2026-12-26 |
+| [D-081](#d-081-the-first-pilot-says-stop-a-second-one-measures-what-a-wrong-stop-costs-2026-12-26) | The first pilot says stop; a second one measures what a wrong stop costs | 2026-12-26 |
+| [D-082](#d-082-the-second-pilot-passes-the-training-data-is-the-correction-alone-2026-12-26) | The second pilot passes; the training data is the correction alone | 2026-12-26 |
+| [D-083](#d-083-checks-before-the-training-how-gr00t-stood-how-a-correction-ends-and-what-is-drawn-2026-12-26) | Checks before the training: how GR00T stood, how a correction ends, and what is drawn | 2026-12-26 |
+| [D-084](#d-084-gr00t-leans-at-its-wrong-stops-the-corrections-end-almost-like-the-demonstrations-2026-12-26) | GR00T leans at its wrong stops; the corrections end almost like the demonstrations | 2026-12-26 |
+| [D-085](#d-085-the-end-of-the-clips-is-judged-joint-by-joint-and-by-size-on-the-clips-themselves-2026-12-26) | The end of the clips is judged joint by joint, and by size, on the clips themselves | 2026-12-26 |
+| [D-086](#d-086-the-1000-corrections-are-made-and-two-trainings-use-them-2026-12-26) | The 1,000 corrections are made, and two trainings use them | 2026-12-26 |
+| [D-087](#d-087-how-the-new-models-are-compared-with-the-old-ones-fixed-before-they-are-trained-2026-12-26) | How the new models are compared with the old ones, fixed before they are trained | 2026-12-26 |
+| [D-088](#d-088-the-trainings-run-in-two-parts-and-the-remaining-jobs-may-use-either-kind-of-gpu-2026-12-28) | The trainings run in two parts, and the remaining jobs may use either kind of GPU | 2026-12-28 |
+| [D-089](#d-089-validation-passed-the-corrected-models-solve-6-points-more-so-the-test-is-run-2026-12-29) | Validation passed: the corrected models solve 6 points more, so the test is run | 2026-12-29 |
+| [D-090](#d-090-the-test-confirms-it-correction-clips-raise-gr00ts-success-by-8-points-2026-12-30) | The test confirms it: correction clips raise GR00T's success by 8 points | 2026-12-30 |
+| [D-091](#d-091-the-gain-came-from-the-walk-wrong-stops-fell-from-23-to-7-so-what-is-left-is-the-arms-work-2026-12-31) | The gain came from the walk: wrong stops fell from 23% to 7%, so what is left is the arm's work | 2026-12-31 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -2693,6 +2706,398 @@ items at the [end](#open-items)):
   [script](../scripts/main_test.py), written before the results were seen).
 - **Cost:** 14 h 50 min of GPU time for the three trainings and 6 h 36 min for the 35 runs, on A40s and
   L40S.
+
+## D-079: The next experiment: teach GR00T to correct a bad stop, if the recordings show that it matters (2026-12-26)
+
+- **What:** GR00T's walk to the table is where most failures start (D-070), and it is the next thing
+  to work on, through our own controller. The idea to test: GR00T stops in the wrong place and stays
+  there because it was hardly ever shown a robot correcting such a stop. The steps, each with its rule
+  set before any result:
+  1. **The recordings first, no GPU.** [scripts/stall_check.py](../scripts/stall_check.py) counts
+     stalls in D-068's per-step state: a full second, before any arm rises, at the table, more than
+     6 cm to the side of both hands' spots and slower than 0.05 m/s. With F failed and S solved among
+     the stalled episodes that never realigned (runs 2 and 6, both passes, 1,024 episodes), go on only
+     if 0.81 (F + S) - S is at least 52, which is 5 points.
+  2. **A pilot.** From 32 stops at least 6 cm off, reached through normal physics on unused training
+     layouts, the scripted expert must realign and finish at least 29.
+  3. **Training.** About 1,000 correction episodes made by the expert alone, added to run 2's 1,000
+     demonstrations; its recipe, 20,000 steps, seeds 42 and 43. Only the part after the wrong stop is
+     exported, so that the walk to the wrong place is never taught.
+  4. **Validation,** two passes per model against runs 2 and 6: both seeds' gains positive, a mean gain
+     of at least 5 points and a 95% interval above zero, with layouts resampled jointly across seeds.
+  5. **Test, only if 4 passes:** layouts 60768-60999, not used so far, two passes for the two new
+     models and for runs 2 and 6.
+- **Why:** after the expert's walk-up our pair solves 87% instead of 69% (D-069), and twice the ordinary
+  demonstrations showed no gain (D-058). In 1,093 of the 2,000 demonstrations (536 through our
+  controller, 557 through NVIDIA's) the robot is told to stand more than 6 cm to the side of its spot
+  for 0.3 s or more in 50, for a full second in 1, and never more than 10 cm to the side.
+- **What to be careful with:** this is a hypothesis. 81% is what is solved from stances that were good
+  to begin with, not from corrected ones, so the gate shows that a gain is plausible and no more. The
+  expert's walk-up also fixes the hand, the heading and the timing, which corrections may not.
+- **Left for later:** human motion imitation (stage 2), then tied to this task: a human sidestep, lean and
+  reach behind the same command interface. π0.5 stays out.
+- **Cost:** none for step 1; about 18 GPU hours for steps 2 to 4 and 7 for step 5, estimated from
+  earlier runs.
+
+## D-080: The recordings pass their gate; the pilot sends the expert to GR00T's own wrong stops (2026-12-26)
+
+- **What, step 1 of D-079:** the gate is passed. Episodes of 1,024 that stalled more than 6 cm to the
+  side of both hands' spots for a full second before any arm rose, and what they did next (solved /
+  failed):
+
+  | | Stalled | Realigned | Still off when an arm rose | No arm raised |
+  |---|---:|---:|---:|---:|
+  | Our controller (runs 2 and 6) | 217 | 23 / 14 | 44 / 129 | 0 / 7 |
+  | NVIDIA's (runs 5 and 7) | 536 | 27 / 26 | 43 / 434 | 0 / 6 |
+  | The expert, 256 through each | 0 | - | - | - |
+
+  Through ours F = 136 and S = 44: a possible gain of 101.8 episodes where 52 were needed (run 2 42.3,
+  run 6 59.5). The 136 are 43% of our pair's 319 failures. The two other rules for "stopped" give
+  F = 133 and 136 through ours.
+- **What the stops look like** (seen after the gate): in 97 of the 173 with a raised arm GR00T had lined
+  up for the other hand than the expert uses on that layout. Those stops are 23 to 53 cm to the side of
+  the expert's hand's spot (5th to 95th percentile, median 43); the other 76 are 7 to 16 (median 9).
+- **The pilot, step 2, and its rule, set before it runs:**
+  - The robot walks to a wrong stop through normal physics, stands there for 2.5 s, and is given back to
+    the expert ([detour.py](../src/pi_wbc/stage3/detour.py)). The stops are GR00T's own 173
+    ([wrong_stops.json](../results/walk_fix/wrong_stops.json)), drawn among those with the layout's
+    expert hand. In half of them the torso already leans, since the recordings' table doesn't say.
+  - 96 unused training layouts (13000-13095) through our controller of seed 1, at the expert's settings
+    of run 2's demonstrations.
+  - An episode counts if the robot meets step 1's stall rule in the second before the correction. Of
+    the first 32 that count, by layout seed, at least 29 must reach the expert's hand's spot (within 6 cm
+    to the side when the arm rises) and be judged a success within the usual 60 s.
+- **Why the expert's hand and not the nearer one:** the correction has to agree with the 1,000
+  demonstrations, where the layout decides the hand.
+- **What to be careful with:** 81% is still an assumption. The 37 episodes that realigned by themselves
+  were solved 62% of the time; at that rate the possible gain is 68 episodes. A correction may also
+  teach a change of hand and not only a better stance, which step 4 has to tell apart.
+- **Cost:** no GPU time so far; the pilot is a few minutes on one GPU. Files:
+  [results/walk_fix/](../results/walk_fix/).
+
+## D-081: The first pilot says stop; a second one measures what a wrong stop costs (2026-12-26)
+
+- **What, the first pilot (D-080): STOP.** Of the first 32 that counted, 27 recovered and 29 were
+  needed. No training follows from it. Of the 96 robots 72 counted; the other 24 also raised an arm,
+  but had not met the stall rule in the second before the correction. All 72 were back within 6 cm of
+  the expert's spot when the arm rose, and 66 also solved the task. The six failures came after that:
+  four pushed another object, one dropped the target, one missed the grasp.
+- **What was wrong with its rule:** it asked for the whole task, and the expert as usual solves 94.0% of
+  the test layouts (361 of 384, D-057). At that rate a correction that costs nothing gets fewer than 29
+  of 32 about one time in eight, and nothing in the pilot could tell a harmful wrong stop from the
+  expert's ordinary failures. The expert's rate was known before the run, so this should have been
+  seen then.
+- **The second pilot, and its rule, set before it runs.** 384 unused training layouts (13096-13479), each
+  run twice through our controller of seed 1: the expert as usual, and the expert from one of GR00T's
+  wrong stops, made exactly as in D-080. A layout counts if the robot met the stall rule when the
+  correction began. GO to training needs both, over all that count (at least 240, or there is no
+  verdict):
+  1. the 95% interval of the share that realigned lies above 90%;
+  2. the 95% interval of the cost lies below 10 points: solved as usual minus realigned and solved after
+     the wrong stop, paired by layout (Newcombe's interval), both under the shared judge within 60 s.
+- **Why 10 points:** D-079's gate assumed that 81% are solved after a correction. At 71% the possible
+  gain is still 84 episodes of 1,024 where 52 are needed.
+- **How often the rule is wrong,** simulated for 288 that count and the expert at 94%: it says GO in
+  over 99% of pilots if the wrong stop costs nothing, 95% if it costs 2 points, 54% at 5, 2% at 10.
+- **What to be careful with:** this is a second attempt after a STOP, and its rule was written knowing the
+  first result (66 of 72). It uses none of the first pilot's layouts, and there is no third: a STOP or
+  no verdict ends this fix as planned. A GO shows that the corrections are sound demonstrations, not
+  that GR00T learns from them.
+- **Cost:** the first pilot took 7.5 minutes on an A40; the second should take about 50. Files:
+  [wrong_stop_pair.py](../scripts/wrong_stop_pair.py),
+  [wrong_stop_pilot2.sbatch](../msi/jobs/wrong_stop_pilot2.sbatch). The first pilot's result
+  is in [results/walk_fix/](../results/walk_fix/).
+
+## D-082: The second pilot passes; the training data is the correction alone (2026-12-26)
+
+- **What, the second pilot (D-081): GO.** 327 of the 384 layouts counted. The other 57 robots had stopped
+  within 6 cm of a hand's spot (53) or at the wrong distance from the table (4).
+
+  | On the 327 | Episodes | 95% interval | Rule |
+  |---|---:|---|---|
+  | Realigned after the wrong stop | 321 (98.2%) | 96.1-99.2% | above 90%: pass |
+  | Solved by the expert as usual | 304 (93.0%) | | |
+  | Realigned and solved after the wrong stop | 299 (91.4%) | | |
+  | Cost of the wrong stop | 1.5 points | -2.2 to 5.4 | below 10: pass |
+
+- **The training data, step 3 of D-079:** 1,000 new clips beside run 2's 1,000 demonstrations, which stay
+  as they are.
+  - Recorded on 1,440 unused training layouts (14000-15439) as in the pilots. Chosen: the first 1,000
+    by layout seed that stood at a wrong stop, realigned, and succeeded under the expert's and the
+    shared judge's rules. The first 96 recordings must pass D-042's replay check (at least 95%).
+  - **Each clip runs from the first command of the correction to the end of the arm's raise,** plus the
+    29 steps that GR00T's 30-step chunks look ahead. The walk to the wrong stop is never shown. The
+    recordings themselves stay whole.
+  - Rendered and exported like the demonstrations (50 frames per second, D-043 to D-048).
+- **Why the clips stop at the raise** (the plan only said where they start): from there on the episode is
+  an ordinary one, which the demonstrations already teach. Whole episodes would nearly double the
+  training set at the same 20,000 steps, so the demonstrations' own walk to the table would be seen
+  a little over half as often. With clips the demonstrations should keep about 80% of the samples, and
+  what is added is only what is being tested.
+- **The training,** two runs named before any result: run 8 is run 2's recipe and run 9 is run 6's
+  (seeds 42 and 43, 20,000 steps, batch 64, absolute arms), with both datasets given to GR00T and every
+  frame drawn equally often. Checkpoint 20,000 of each goes to D-079's step 4, whose rule is unchanged.
+- **What to be careful with:** GR00T sees one picture and the joint positions, not how long the robot has
+  stood still, so it can only learn to correct a wrong place, not to notice a wait. In half of the stops
+  the torso leans, because the recordings' table doesn't say how GR00T stood.
+- **Cost:** the second pilot took 50 minutes on an A40. The data should take about 2 hours of one GPU and
+  each training 6 hours on an L40S or 9 on an A40. Files:
+  [correction_manifest.py](../scripts/correction_manifest.py),
+  [corrections.sbatch](../msi/jobs/corrections.sbatch). Both pilots' result files are in
+  [results/walk_fix/](../results/walk_fix/).
+
+## D-083: Checks before the training: how GR00T stood, how a correction ends, and what is drawn (2026-12-26)
+
+- **What:** a second review of D-082 before any training. The clips, their number and the two recipes stay.
+  Three checks are added, each with its rule set before its result.
+  1. **How GR00T stood at its wrong stops.** The pilots leaned the torso in half of the layouts by a coin
+     toss. The closed-loop dumps hold the joints, so
+     [stall_posture.py](../scripts/stall_posture.py) measures the waist at each of the 173 stops, and each
+     stop then keeps GR00T's own lean (more than 0.14 rad, half of the expert's). If more than 10% are
+     neither upright nor leaning (0.07 to 0.21 rad), two postures are not enough and the recording waits.
+  2. **How a correction ends.** D-082 leaves out what follows the raise because the robot should by then
+     stand as in a demonstration. Until now only its distance to the side was checked. The same script
+     compares the second pilot's corrections with the 1,000 demonstrations when the arm begins to rise:
+     where the target is, heading, pelvis height, waist and arms. Each must lie within the demonstrations'
+     middle 98% in at least 90% of the corrections; if not, whole episodes are considered again.
+  3. **What the training draws.** [groot_sampler_trace.py](../scripts/groot_sampler_trace.py) runs GR00T's
+     own sampling code for both seeds, without pictures. Every quarter of the training must hold at
+     least half of the corrections' overall share, and no 1,000 steps in a row may be without any.
+     A trial with the demonstrations' lengths and guessed clip lengths passes: 18.5% of the samples are
+     corrections (17 to 20% by quarter), at most 366 steps go by without any, and the first 15 steps of a
+     clip, one interval between GR00T's calls, are drawn about 10,000 times. The data job repeats it
+     with the real lengths.
+- **A correction to D-080:** the 173 stops come from 95 of the 256 validation layouts. The corrections use
+  other layouts, and only where the robot stood relative to the target, but the validation layouts have
+  thereby shaped the training data. Step 4 of D-079 is therefore a screening: whether to run the test.
+  What the fix gains can only be claimed from the 232 unused test layouts. Their paired analysis is written
+  before they are run, and both models' gains and the joint interval are reported whatever they are.
+- **What to be careful with:** a gain would be the gain of this data as a whole. Telling the correction's
+  content apart from simply having 1,000 more clips of the approach would need a third set, of ordinary
+  clips of equal length. That is left for later. D-058 (twice the demonstrations, no gain shown) only makes
+  the simpler explanation less likely.
+- **Cost:** no GPU time; the posture check takes minutes on the cluster.
+
+## D-084: GR00T leans at its wrong stops; the corrections end almost like the demonstrations (2026-12-26)
+
+- **What, D-083's first check (posture): passed, and it changes the data.** GR00T leaned at 170 of its 173
+  wrong stops, by 0.28 to 0.30 rad (5th to 95th percentile; the expert's lean is 0.28), and stood upright at
+  3. None was in between. The pilots' coin toss was wrong. Every stop now carries GR00T's own lean ([wrong_stops.json](../results/walk_fix/wrong_stops.json)).
+- **What this means for the second pilot.** Its GO stands under its rule, but half of its stops were upright,
+  which GR00T's almost never are. By posture, seen afterwards:
+
+  | Stops | Layouts | Realigned | Solved as usual | Realigned and solved | Cost, 95% interval |
+  |---|---:|---:|---:|---:|---|
+  | leaning | 170 | 165 | 162 | 154 | 4.7 points, -0.9 to 10.5 |
+  | upright | 157 | 156 | 142 | 145 | -1.9 points, -7.3 to 3.3 |
+
+  Leaning stops alone would not have shown a cost below 10 points. They still give sound examples, since only
+  corrections that realign and succeed are used: 154 of the 192 leaning layouts qualified (80%), so 1,440
+  should give about 1,150 where 1,000 are needed.
+- **What, D-083's second check (how a correction ends): not passed as written.** Share of 299 corrections
+  within the demonstrations' middle 98% when the arm begins to rise, where each needed 90%:
+
+  | | Share | Medians, correction / demonstration |
+  |---|---:|---|
+  | Target ahead | 97.0% | 41.4 / 42.3 cm |
+  | Target to the side of the hand's spot | 96.0% | -0.7 / -1.0 cm |
+  | Heading | 94.6% | -2.7 / -2.4 degrees |
+  | Pelvis height | **90.0%** (269 of 299) | 75.30 / 75.36 cm |
+  | Waist yaw | **81.3%** | 0.70 / 0.72 degrees |
+  | Waist roll | **79.6%** | -0.13 / -0.06 degrees |
+  | Waist pitch | 99.7% | 16.7 / 16.7 degrees |
+  | Arm joints, left / right hand, all 14 pooled (corrected in D-085) | 96.1% / 90.1% | |
+
+- **Whole episodes were considered again, as the rule asks, and the clips stay.** The rule counted ranks and
+  had no size: in the demonstrations the middle 90% of the waist's yaw and roll spans 0.2 and 0.5
+  degrees, so shifts nobody would notice fail it.
+  The waist's median shifts are 0.02 and 0.07 degrees, at most 0.5% of the range these joints cover in the
+  demonstrations, which is how GR00T scales them. Where the robot stands and faces, which decides the grasp,
+  passes. Whole episodes would cost what D-082 says: the walk to the table seen a little over half as
+  often. This was judged after seeing the numbers. The recordings stay whole, so it can be undone without
+  recording again.
+- **What to be careful with:** at 25 of the 173 stops an elbow was already more than 0.1 rad from where it
+  usually is there. The corrections start with the arms at rest, so they don't show that state.
+- **Cost:** no GPU time. Files: [results/walk_fix/](../results/walk_fix/).
+
+## D-085: The end of the clips is judged joint by joint, and by size, on the clips themselves (2026-12-26)
+
+- **A correction to D-084:** the arm joints did not pass. The script pooled all 14, so good joints hid bad
+  ones: 13 joints always inside and one never would have read 92.9%. For the right hand 2,750 of 3,052
+  values lay inside, and passing joint by joint takes at least 2,758, so at least one joint misses 90%.
+  Which one can't be read from the saved file. The script now names the worst joint.
+- **It also looked at the wrong moment.** It compared the raise's first frame. The clips end at its last,
+  75 steps later, after the arm has moved a long way.
+- **What:** [raise_handoff.py](../scripts/raise_handoff.py) replaces that check, on the 1,000 clips
+  themselves, before anything is rendered. It compares them with the 1,000 demonstrations at the raise's
+  first and last frames and over the first 15 frames of the reach (one interval between GR00T's calls), for
+  each working hand and for each arm and waist joint, the heading, the pelvis height and the target's place
+  by itself.
+- **The rule, set before any of its numbers are known:** at the raise's last frame and in those 15 frames of
+  the reach, take how far outside the demonstrations' middle 98% the 95th percentile of the clips lies. If for
+  any quantity that is more than it normally changes in 15 steps, and more than 1 degree (1 cm for
+  lengths), the clips are extended to the end of the reach. The data job does this by itself.
+- **Why extend by the reach and not to the end of the episode:** the reach lasts 75 frames, so the original
+  walk to the table would be seen about 4% less often than with the present clips. Whole episodes would
+  cost about 31%.
+- **Tried on demonstrations against demonstrations,** split in halves 40 times: no false alarm for the right
+  hand (396 episodes), 4 for the left (140; the cluster has 267).
+- **What to be careful with:** this can show a mismatch, not that the clips are harmless. Longer clips don't
+  help with the bent elbows of D-084, which are at the correction's start.
+- **Cost:** no GPU time.
+
+## D-086: The 1,000 corrections are made, and two trainings use them (2026-12-26)
+
+- **What was made:** the expert corrected one of GR00T's wrong stops on 1,440 unused training layouts
+  and solved 1,301 (shared judge). 1,098 realigned, raised the arm once and succeeded; the first 1,000
+  (layouts 14000-15303) are the dataset. Together 384,536 frames, a clip 8.0 s long (median, 3.3 to
+  16.1); 722 for the right hand and 278 for the left; 990 leaning. All 96 replays passed D-042's check.
+- **How the clips end (D-085's rule): they stay as they are.** No quantity lay further outside the
+  demonstrations than allowed. Closest was the heading with the right hand: 0.70 degrees outside at the
+  95th percentile in the first 15 frames of the reach, where 1 was allowed.
+- **What that rule lets through:** by share alone, D-083's 90% would fail here too. The right elbow lies
+  within the demonstrations' middle 98% in 77.7% of the clips when the raise ends and in 75.2% just after;
+  for the waist's roll it is 77.7% when the raise begins. These are frequent but small differences.
+- **What the trainings will draw (D-083's rule): passed for both seeds.** Traced with GR00T's own sampler:
+
+  | Seed | Corrections among the samples | By quarter | Longest stretch without any | Allowed |
+  |---|---:|---|---:|---:|
+  | 42 | 18.7% | 16.9, 18.5, 19.3, 20.3% | 417 steps | under 1,000 |
+  | 43 | 18.7% | 18.8, 17.5, 18.6, 19.8% | 255 steps | under 1,000 |
+
+  Every clip is seen in both. GR00T's own loader read 40 of the clips without a fault.
+- **The trainings:** run 8 is run 2's recipe (seed 42) and run 9 run 6's (seed 43), with this dataset
+  beside the unchanged 1,000 demonstrations and nothing else changed: 20,000 steps, batch 64. Checkpoint 20,000
+  is the one judged, as for runs 2 and 6.
+- **What to be careful with:** at equal steps, each ordinary frame is seen 18.7% less often than in runs 2 and
+  6, which can cost something by itself. A gain could also come from more data of any kind, which this
+  comparison can't rule out (D-083).
+- **A mistake on the way:** the first job stopped after the export, because it called GR00T's statistics script
+  without naming its arguments. The second one kept the finished steps and did the rest.
+- **Cost:** about 2 h of an A40 for the first job and 4 minutes for the second.
+
+## D-087: How the new models are compared with the old ones, fixed before they are trained (2026-12-26)
+
+- **What:** [walk_fix_compare.py](../scripts/walk_fix_compare.py) holds the whole analysis of D-079's steps 4
+  and 5. It was written while runs 8 and 9 waited in the queue.
+- **The gain** is the new model's success rate minus the old one's of the same training seed: run 8 against
+  run 2, run 9 against run 6. Same layouts, same two sampling seeds, shared judge, checkpoint 20,000.
+  The mean over both seeds gets a 95% interval by resampling whole layouts, all eight episodes of a layout
+  together (100,000 times).
+- **Validation** (40000-40255) decides only whether the test is run: both gains above zero, a mean of at least 5
+  points and an interval above zero, as in D-079. Nothing is claimed from it (D-083).
+- **Test** (60768-60999, unused): the corrections helped if the interval is above zero and both gains are.
+  The size is the mean gain with its interval, not whether it reaches 5 points. Both gains and the
+  interval are reported whatever they are.
+- **The old models' validation passes are D-068's.** The evaluation code changed since then only by the harder
+  conditions of part D, which are off here. The test runs all four models anew. The new models are
+  evaluated on an A40, as the old ones were.
+- **What it can see,** simulated with each layout solved as often as runs 2 and 6 solved it: the interval is
+  about 3.4 points wide to each side. With no true gain the validation rule almost never passes, and with
+  8 points it passes in 96% of the cases. **With a true gain of 5 points it passes in only about half.**
+  A STOP therefore doesn't show that corrections are useless.
+- **Beside it, deciding nothing:** how often each model stopped in the wrong place, what it did next, and
+  whether its failures came before or after an arm rose
+  ([walk_fix_stalls.py](../scripts/walk_fix_stalls.py), D-079's rule for a stop).
+- **What to be careful with:** the interval is about other layouts, for these four models. Two training seeds
+  can't say how much another training would differ.
+- **Cost:** none. The four validation passes will take about 4 h of an A40.
+
+## D-088: The trainings run in two parts, and the remaining jobs may use either kind of GPU (2026-12-28)
+
+- **What:** to shorten the wait in the cluster's queue, each training is split into two jobs. The first is
+  cut by its time limit and the second continues from the last saved checkpoint. Run 8's parts asked for an
+  L40S. Run 9's parts and all four validation passes may now use an L40S or an A40.
+- **This changes D-087,** which said the new models are evaluated on an A40 as the old ones were. It was
+  decided before any result of runs 8 or 9 was seen.
+- **What that can cost:** the validation may compare a new model on one GPU with an old one on the other. Run
+  2 solved 173 of 256 on an L40S and 177 and 180 on an A40. Run 5 solved 65 on an L40S and 79 and 84 on an
+  A40, and why is not known (D-068). The validation only decides whether the test is run. The test runs
+  all four models anew, and each new model must run on the same kind of GPU as the old one it is compared with.
+- **What the split does to the data:** when GR00T continues, it draws anew with the seed plus the step. Traced
+  with its own sampler for both seeds cut at step 10,000: 17 to 18% corrections in each part, at most 437 steps
+  without any. For run 9 also cut at 8,000, 14,000 and 16,000, since a faster card gets further: at worst (16,000)
+  its last 4,000 steps hold 12.7%, about 17% over the whole run. D-083's rule still passes.
+- **Time limits:** 5 h 15 min for each part of run 9, because an A40 needs about 4 h 40 min for 10,000 steps
+  (0.61 steps per second, against 0.93 on an L40S).
+- **Cost:** no extra GPU time beyond the steps after the last checkpoint, which are done twice.
+
+## D-089: Validation passed: the corrected models solve 6 points more, so the test is run (2026-12-29)
+
+- **What:** D-087's comparison on the validation layouts, 256 layouts and two passes per model:
+
+  | Training seed | Without corrections | With corrections | Gain |
+  |---|---|---|---:|
+  | 42 | run 2: 177 and 180 | run 8: 192 and 182 | +3.3 points |
+  | 43 | run 6: 176 and 172 | run 9: 194 and 200 | +9.0 points |
+
+  The mean gain is **6.2 points (95% interval 2.5 to 9.9)**. Both gains are above zero, the mean is at least 5
+  and the interval is above zero, so the rule says go to the test. Nothing is claimed from these layouts: the
+  corrections were modelled on stops seen on them (D-083).
+- **Same kind of GPU after all:** all four new passes ran on A40s, like the old ones, so D-088's caution about
+  the validation doesn't apply. The test is submitted for A40s only.
+- **Did the walk improve?** Looked at after the verdict, with no rule set for it. The arm was raised more than 6 cm
+  to the side of the spot in 97 and 100 of 512 episodes before, and in 25 and 22 now: 14.6 points less often
+  (11.4 to 18.0).
+- **Why the gain is smaller than that:** from within 6 cm to the side the new models solve no more than the old ones (78
+  and 80%, against 82 and 80%), and run 8 misses the grasp more often (27 times against 12). The count of
+  D-079's stops needs the per-step state on the cluster and is still to be made.
+- **The test:** layouts 60768-60999, all four models anew, two passes each, D-087's rule.
+- **Cost:** 9 h 50 min of an A40 and 6 h 20 min of L40S for the two trainings, 3 h 26 min of A40 for the four
+  passes; the test should take about 6.5 h. Files: [results/walk_fix/](../results/walk_fix/).
+
+## D-090: The test confirms it: correction clips raise GR00T's success by 8 points (2026-12-30)
+
+- **What:** D-087's comparison on the test layouts, 60768-60999, which nothing had used before. 232 layouts, all four
+  models run anew, two passes each:
+
+  | Training seed | Without corrections | With corrections | Gain |
+  |---|---|---|---:|
+  | 42 | run 2: 163 and 151 | run 8: 169 and 169 | +5.2 points |
+  | 43 | run 6: 162 and 158 | run 9: 189 and 181 | +10.8 points |
+
+  The mean gain is **8.0 points (95% interval 4.2 to 11.7)**, from 68.3% to 76.3% solved. Both gains and the interval
+  are above zero, so by the rule fixed before the models existed **the corrections helped**.
+- **What the interval covers:** these four models on other layouts. Two training seeds can't say how much a third
+  training would gain, and the two gains here differ by a factor of two.
+- **How the failures changed**, looked at after the verdict, with no rule set and no allowance for looking at six kinds
+  (episodes of 928 before and after, with the paired difference in points):
+
+  | Failure | Before | After | Difference (95% interval) |
+  |---|---:|---:|---|
+  | knocked another object | 120 | 102 | -1.9 (-4.5 to 0.6) |
+  | ran out of time | 100 | 61 | -4.2 (-7.1 to -1.4) |
+  | missed the grasp | 34 | 38 | +0.4 (-1.4 to 2.3) |
+  | knocked the target | 28 | 5 | -2.5 (-3.8 to -1.3) |
+  | dropped it | 12 | 7 | -0.5 (-1.6 to 0.4) |
+  | wrong bin | 0 | 7 | +0.8 (0.2 to 1.4) |
+
+  Knocking over another object is now the largest group, 102 of the 220 failures left. The validation's drop in it
+  (5.2 points) did not repeat clearly here.
+- **Not measured:** where the robot stood when an arm rose. That table needs the expert's recordings of the same
+  layouts, and the job wasn't given any. The count of D-079's stops can still be made from the per-step state on the cluster.
+- **Cost:** one job of about 6.5 h; all eight passes ran on the same A40 node, from commit 4b6b29a. Files:
+  [results/walk_fix/](../results/walk_fix/).
+
+## D-091: The gain came from the walk: wrong stops fell from 23% to 7%, so what is left is the arm's work (2026-12-31)
+
+- **What:** D-079's count of stops in the wrong place, now made for the new models as well, from the per-step state on the
+  cluster. It explains D-090 and decides nothing. On the test layouts, 464 episodes per model:
+
+  | | Run 2 | Run 8 | Run 6 | Run 9 | Before, after (of 928) | Difference in points (95%) |
+  |---|---:|---:|---:|---:|---|---|
+  | stopped in the wrong place | 100 | 43 | 111 | 23 | 211, 66 | -15.6 (-19.6 to -11.7) |
+  | and raised an arm there | 77 | 18 | 85 | 15 | 162, 33 | -13.9 (-17.3 to -10.6) |
+  | failed before an arm rose | 12 | 15 | 7 | 6 | 19, 21 | +0.2 (-1.3 to 1.7) |
+  | failed after an arm rose | 138 | 111 | 137 | 88 | 275, 199 | -8.2 (-12.0 to -4.5) |
+
+  The first two rows are what the corrections were made for. The validation layouts agree: 217 wrong stops of 1,024
+  before, 63 after.
+- **Why success rose by 8 points and not by 14:** a good stop doesn't finish the job. With an arm raised within 6 cm
+  to the side of the spot, the old models solved 572 of 732 (78%) and the new ones 681 of 856 (80%).
+- **What is left:** 199 of the 220 failures come after an arm rose, about half of them another object knocked over. Another walk
+  correction could win little; the next step should be about the reach and the grasp.
+- **Cost:** seconds on a login node, no GPU. Files: [results/walk_fix/](../results/walk_fix/).
 
 ## Open items
 

@@ -1,0 +1,215 @@
+{
+  "stage": "validation",
+  "layouts": [
+    40000,
+    40255
+  ],
+  "needed": 5.0,
+  "resamples": 100000,
+  "gains": {
+    "by_seed": [
+      3.3203125,
+      8.984375
+    ],
+    "mean": 6.15234375,
+    "ci95": [
+      2.5390625,
+      9.86328125
+    ]
+  },
+  "passed": true,
+  "verdict": "GO to the test",
+  "models": {
+    "run2-ours": {
+      "training_seed": 42,
+      "passes": [
+        {
+          "solved": 177,
+          "episodes": 256,
+          "ci95": [
+            0.6323417969817724,
+            0.7448112578922368
+          ]
+        },
+        {
+          "solved": 180,
+          "episodes": 256,
+          "ci95": [
+            0.6444892731416588,
+            0.7557547850919836
+          ]
+        }
+      ],
+      "failed": {
+        "knocked_other": 61,
+        "timed_out": 56,
+        "knocked": 17,
+        "missed_grasp": 12,
+        "dropped": 9
+      }
+    },
+    "run8-ours": {
+      "training_seed": 42,
+      "passes": [
+        {
+          "solved": 192,
+          "episodes": 256,
+          "ci95": [
+            0.6935249369991876,
+            0.7990831346729876
+          ]
+        },
+        {
+          "solved": 182,
+          "episodes": 256,
+          "ci95": [
+            0.6526113604626472,
+            0.7630267000107506
+          ]
+        }
+      ],
+      "failed": {
+        "timed_out": 54,
+        "knocked_other": 41,
+        "missed_grasp": 27,
+        "dropped": 7,
+        "knocked": 7,
+        "wrong_bin": 2
+      }
+    },
+    "run6-ours": {
+      "training_seed": 43,
+      "passes": [
+        {
+          "solved": 176,
+          "episodes": 256,
+          "ci95": [
+            0.6283019421435266,
+            0.7411541116106047
+          ]
+        },
+        {
+          "solved": 172,
+          "episodes": 256,
+          "ci95": [
+            0.6121878035965105,
+            0.7264802456781099
+          ]
+        }
+      ],
+      "failed": {
+        "knocked_other": 71,
+        "timed_out": 58,
+        "missed_grasp": 16,
+        "dropped": 11,
+        "knocked": 7,
+        "wrong_bin": 1
+      }
+    },
+    "run9-ours": {
+      "training_seed": 43,
+      "passes": [
+        {
+          "solved": 194,
+          "episodes": 256,
+          "ci95": [
+            0.7017722269139177,
+            0.8062298469980129
+          ]
+        },
+        {
+          "solved": 200,
+          "episodes": 256,
+          "ci95": [
+            0.7266556781211297,
+            0.8275284025100673
+          ]
+        }
+      ],
+      "failed": {
+        "timed_out": 48,
+        "knocked_other": 38,
+        "missed_grasp": 14,
+        "knocked": 8,
+        "dropped": 6,
+        "wrong_bin": 4
+      }
+    }
+  },
+  "walks": {
+    "run2-ours": {
+      "episodes": 512,
+      "stalled": 108,
+      "realigned": 20,
+      "still_off": 84,
+      "no_arm": 4,
+      "failed_before_raise": 25,
+      "failed_after_raise": 130
+    },
+    "run6-ours": {
+      "episodes": 512,
+      "stalled": 109,
+      "realigned": 17,
+      "still_off": 89,
+      "no_arm": 3,
+      "failed_before_raise": 8,
+      "failed_after_raise": 156
+    },
+    "run8-ours": {
+      "episodes": 512,
+      "stalled": 32,
+      "realigned": 18,
+      "still_off": 14,
+      "no_arm": 0,
+      "failed_before_raise": 27,
+      "failed_after_raise": 111
+    },
+    "run9-ours": {
+      "episodes": 512,
+      "stalled": 31,
+      "realigned": 13,
+      "still_off": 17,
+      "no_arm": 1,
+      "failed_before_raise": 15,
+      "failed_after_raise": 103
+    }
+  },
+  "run_commits": [
+    "28c3109ee6da27236d33f68a65fe35668896e472",
+    "4b6b29af3991eb2376642b1a1cb312fa2ed6f519"
+  ],
+  "provenance": {
+    "time_utc": "2027-01-01T00:30:59+00:00",
+    "git": {
+      "commit": "ba6f02dccca73bfc99b833a25b18520ef29af738",
+      "dirty": true,
+      "changes": [
+        "README.md",
+        "docs/DECISIONS.md",
+        "docs/DETAILS.md"
+      ]
+    },
+    "code_recorded_at": "process start",
+    "source": {
+      "sha256": "d47e53deb7fe6218d25d16b50b59e7d887c930aa9bb4422e193265b94b7cb452",
+      "files": 39
+    },
+    "python": "3.12.16",
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "host": "icarus-3.local",
+    "packages": {
+      "pi-wbc": "0.0.1",
+      "isaaclab": null,
+      "isaacsim": null,
+      "newton": null,
+      "warp-lang": null,
+      "torch": "2.15.0",
+      "rsl-rl-lib": null,
+      "mujoco": "3.12.0",
+      "onnxruntime": "1.32.0",
+      "numpy": "2.5.5"
+    },
+    "torch_cuda": null,
+    "gpus": []
+  }
+}

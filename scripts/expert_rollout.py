@@ -96,6 +96,13 @@ parser.add_argument(
     default=None,
     help="the expert's smallest turn command in rad/s (default: NavParams.min_turn; D-075)",
 )
+parser.add_argument(
+    "--wrong-stops",
+    type=Path,
+    default=None,
+    help="first send every robot to one of GR00T's wrong stops in this file, then let the expert "
+    "correct it (pi_wbc.stage3.detour, D-080)",
+)
 add_launcher_args(parser)
 args, overrides = parser.parse_known_args()
 
@@ -117,6 +124,7 @@ import pi_wbc.tasks  # noqa: E402, F401
 from pi_wbc import provenance  # noqa: E402
 from pi_wbc.stage3 import conditions as C  # noqa: E402
 from pi_wbc.stage3 import layout as L  # noqa: E402
+from pi_wbc.stage3.detour import DetourExpert  # noqa: E402
 from pi_wbc.stage3.expert import PHASES, Expert, ExpertParams, with_min_turn  # noqa: E402
 from pi_wbc.stage3.judge import Judge, JudgeParams  # noqa: E402
 from pi_wbc.stats import wilson_interval  # noqa: E402
@@ -239,7 +247,11 @@ def main() -> None:
         expert_params = dataclasses.replace(ExpertParams(), **params)
         if args.min_turn is not None:
             expert_params = with_min_turn(expert_params, args.min_turn)
-        expert = Expert(env, hl, args.run / "exported", expert_params)
+        if args.wrong_stops is None:
+            expert = Expert(env, hl, args.run / "exported", expert_params)
+        else:
+            expert = DetourExpert(env, hl, args.run / "exported", expert_params,
+                                  stops=args.wrong_stops)  # fmt: skip
         nv = None
         if args.low_level == "nvidia":
             from pi_wbc.stage3.nvidia_wbc import NvidiaLowLevel
@@ -338,6 +350,11 @@ def main() -> None:
                     "time_s": round(expert.age[i] * dt, 2), "judge": verdict,
                     "notes": expert.notes[i],
                 })  # fmt: skip
+                extra = {}
+                if args.wrong_stops is not None:
+                    results[-1]["wrong_stop"] = stop = expert.report(i)
+                    extra = {"wrong_stop": {k: stop[k] for k in ("ahead", "left", "lean")},
+                             "correction_from": stop["from_step"]}  # fmt: skip
                 print(f"[expert] seed {lay.seed}: {label:12s} (in {expert.failed_in[i]}) "
                       f"after {expert.age[i] * dt:5.1f} s, judge {verdict['label']}  "
                       f"'{lay.instruction}'")  # fmt: skip
@@ -346,7 +363,7 @@ def main() -> None:
                 if rec is not None:
                     rec.save(i, {"label": label, "failed_in": expert.failed_in[i],
                                  "time_s": round(expert.age[i] * dt, 2),
-                                 "hand": expert.side[i], "judge": verdict})  # fmt: skip
+                                 "hand": expert.side[i], "judge": verdict, **extra})  # fmt: skip
         wall = time.perf_counter() - t0
         counts = collections.Counter(r["label"] for r in results)
         ok = counts.get("success", 0)
@@ -365,6 +382,7 @@ def main() -> None:
             "checkpoint": args.checkpoint, "history": args.history,
             "condition": {"name": args.condition, **vars(condition)},
             "nvidia_policy_commit": None if nv is None else nv.policy_commit,
+            "wrong_stops": None if args.wrong_stops is None else str(args.wrong_stops),
             "first_seed": args.first_seed,
             "episodes": len(results), "success": ok, "success_ci95": [lo, hi],
             "labels": dict(counts), "judge": judge_params.__dict__, "judge_success": j_ok,

@@ -5,7 +5,8 @@ head-camera video (`--render`, from scripts/render_episodes.py) and writes the l
 in `pi_wbc.stage3.export`, at the render's frame rate (25 or 50 per second, D-048). Videos are
 hard-linked (same file system) unless `--copy-videos`. Every exported episode must be a recorded
 success, and its video must have exactly one frame per row and the hash the render manifest
-lists.
+lists. A manifest with `clips` (scripts/correction_manifest.py) exports only those steps of each
+episode, which must be what was rendered.
 
     uv run python scripts/export_dataset.py --recordings logs/dataset/train-v1 \\
         --render logs/render/train-v1-fov87 \\
@@ -57,6 +58,7 @@ def export_episode(job: dict) -> dict:
     if meta["outcome"]["label"] != "success" or meta["seed"] != job["seed"]:
         raise ValueError(f"seed {job['seed']}: not a recorded success ({meta['outcome']})")
     ep = {k: d[k] for k in ("phase", "joint_pos", "cmd_body", "cmd_arm_hand", "cmd_velocity")}
+    ep = E.cut(ep, job["clip"])
     state, action = E.episode_arrays(ep, meta, job["frame_step"])
     n = len(state)
     video = Path(job["video"])
@@ -68,7 +70,10 @@ def export_episode(job: dict) -> dict:
     out = Path(job["out"])
     chunk = i // E.CHUNK
     data_path = out / f"data/chunk-{chunk:03d}/episode_{i:06d}.parquet"
-    table = E.episode_table(state, action, i, job["first_index"], job["task_index"], job["fps"])
+    ends = job["clip"] is None
+    table = E.episode_table(
+        state, action, i, job["first_index"], job["task_index"], job["fps"], ends
+    )
     pq.write_table(table, data_path)
     video_path = out / f"videos/chunk-{chunk:03d}/{E.VIDEO_KEY}/episode_{i:06d}.mp4"
     if job["copy"]:
@@ -76,7 +81,7 @@ def export_episode(job: dict) -> dict:
     else:
         os.link(video, video_path)
     t = np.arange(n)
-    done = t == n - 1
+    done = (t == n - 1) & ends
     stats = {
         "observation.state": E.numeric_stats(state),
         "action": E.numeric_stats(action),
@@ -92,7 +97,7 @@ def export_episode(job: dict) -> dict:
     }
     return {
         "episode_index": i, "seed": job["seed"], "length": n, "instruction": meta["instruction"],
-        "hand": meta["outcome"].get("hand"), "steps": len(ep["phase"]),
+        "hand": meta["outcome"].get("hand"), "steps": len(ep["phase"]), "clip": job["clip"],
         "video_sha256": job["video_sha256"], "stats": stats,
     }  # fmt: skip
 
@@ -115,13 +120,19 @@ def main() -> None:
     if fps * frame_step != E.CONTROL_HZ:
         raise SystemExit(f"render at {fps} fps with frame step {frame_step}: not 50 Hz control")
     rendered = {e["seed"]: e for e in render["episodes"]}
+    manifest = None
     if args.seeds is not None:
-        seeds = json.loads(args.seeds.read_text())["chosen_seeds"]
+        manifest = json.loads(args.seeds.read_text())
+        seeds = manifest["chosen_seeds"]
     else:
         seeds = sorted(rendered)
     missing = [s for s in seeds if s not in rendered]
     if missing:
         raise SystemExit(f"{len(missing)} seeds were not rendered, e.g. {missing[:5]}")
+    clips = E.clips_of(manifest)
+    for s in seeds:
+        if rendered[s].get("clip") != (list(clips[s]) if s in clips else None):
+            raise SystemExit(f"seed {s}: rendered {rendered[s].get('clip')}, not {clips.get(s)}")
     if args.out.exists():
         raise SystemExit(f"{args.out} exists; export into a new folder")
 
@@ -130,7 +141,8 @@ def main() -> None:
     for s in seeds:
         d = np.load(args.recordings / f"{s}.npz")
         instructions.append(json.loads(str(d["meta"]))["instruction"])
-        lengths.append(len(E.frames_of(len(d["phase"]), frame_step)))
+        phase = E.cut({"phase": d["phase"]}, clips.get(s))["phase"]
+        lengths.append(len(E.frames_of(len(phase), frame_step)))
     tasks = list(dict.fromkeys(instructions))
     first = np.concatenate([[0], np.cumsum(lengths)[:-1]])
     for c in range((len(seeds) + E.CHUNK - 1) // E.CHUNK):
@@ -143,7 +155,8 @@ def main() -> None:
         "recording": str(args.recordings / f"{s}.npz"),
         "video": str(args.render / rendered[s]["video"]),
         "render_frames": rendered[s]["frames"], "video_sha256": rendered[s]["sha256"],
-        "out": str(args.out), "copy": args.copy_videos, "fps": fps, "frame_step": frame_step,
+        "clip": clips.get(s), "out": str(args.out), "copy": args.copy_videos,
+        "fps": fps, "frame_step": frame_step,
     } for i, s in enumerate(seeds)]  # fmt: skip
     with ProcessPoolExecutor(args.workers) as pool:
         episodes = list(pool.map(export_episode, jobs, chunksize=4))
@@ -178,8 +191,8 @@ def main() -> None:
         "render_commit": render["provenance"]["git"]["commit"],
         "seeds_from": str(args.seeds), "decisions": ["D-037", "D-042", "D-043", "D-044", "D-045"],
         "frame_step": frame_step, "state_names": E.STATE_NAMES, "action_names": E.ACTION_NAMES,
-        "episodes": [{k: e[k] for k in ("episode_index", "seed", "length", "steps", "hand",
-                                        "instruction", "video_sha256")} for e in episodes],
+        "episodes": [{k: e[k] for k in ("episode_index", "seed", "length", "steps", "clip",
+                                        "hand", "instruction", "video_sha256")} for e in episodes],
     })  # fmt: skip
     print(f"[export] {len(episodes)} episodes, {total} frames, {len(tasks)} tasks -> {args.out}")
 

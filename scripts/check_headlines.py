@@ -22,6 +22,7 @@ RESULTS = ROOT / "results"
 VALIDATION = range(40_000, 40_256)
 DEVELOPMENT = range(50_000, 50_096)
 TEST = range(60_384, 60_768)
+WALK_FIX_TEST = range(60_768, 61_000)
 OURS, NVIDIAS = ("run2-ours", "run6-ours"), ("run5-nvidia", "run7-nvidia")
 
 
@@ -220,8 +221,42 @@ def progress():
     yield f"solves {a} through mine and {b} through NVIDIA's"
 
 
+def walk_fix():
+    """GR00T without and with the correction clips. The interval is read, not recounted."""
+    seeds = (("run2-ours", "run8-ours"), ("run6-ours", "run9-ours"))  # without, with
+    stalls = load("walk_fix/test-stalls.json.gz")["episodes"]
+    won = {
+        run: sum(solved(f"walk_fix/test/{run}-p{p}.json", WALK_FIX_TEST) for p in (1, 2))
+        for pair in seeds
+        for run in pair
+    }
+    n = 2 * len(WALK_FIX_TEST)
+    before, after = (sum(won[pair[i]] for pair in seeds) for i in (0, 1))
+    gain = f"{100 * (after - before) / (2 * n):.1f}"
+    yield f"{percent(before, 2 * n)} → {percent(after, 2 * n)}"
+    lo, hi = load("walk_fix/test.json")["gains"]["ci95"]
+    yield f"(gain {gain} points, 95% CI {lo:.1f}-{hi:.1f})"
+    yield f"Success rose from {percent(before, 2 * n)} to {percent(after, 2 * n)}"
+    yield f"a gain of {gain} points (95% interval {lo:.1f} to {hi:.1f})"
+    a, b = (f"{100 * (won[new] - won[old]) / n:.1f}" for old, new in seeds)
+    yield f"The two training seeds gained {a} and {b} points"
+    rows = {}
+    for run in won:
+        rows[run] = []
+        for p in (1, 2):
+            name = f"{run}-p{p}"
+            check_layouts([e["seed"] for e in stalls[name]], WALK_FIX_TEST, name)
+            rows[run] += stalls[name]
+    stopped = [sum(e["speed"] is not None for s in seeds for e in rows[s[i]]) for i in (0, 1)]
+    yield f"in {stopped[0]} of {2 * n} episodes before and in {stopped[1]} after"
+    failed = [e for s in seeds for e in rows[s[1]] if e["label"] != "success"]
+    late = sum(e["arm_up_s"] is not None for e in failed)
+    yield f"Of the {len(failed)} failures that remain, {late} come after an arm goes up"
+
+
 CHECKS = (
     test_result, balance, gap, expert, stops, failures, randomization, development_kicks, progress,
+    walk_fix,
 )  # fmt: skip
 
 

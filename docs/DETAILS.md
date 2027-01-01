@@ -53,7 +53,9 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
 > failure study: a second training run of each model gives the same gap (67-70% against 25-33% of
 > the 256 validation layouts), and replacing the approach to the table reverses it. Under the
 > scripted expert, domain randomization raises task success on all three training seeds with a 50 ms
-> delay and on a slippery floor; elsewhere the seeds disagree. π0.5, a second VLA, is optional
+> delay and on a slippery floor; elsewhere the seeds disagree. After stage 5, clips that teach GR00T to
+> correct a bad stop raised it from 68.3% to 76.3% of 232 new test layouts, over two training seeds
+> ([the walk fix](../results/walk_fix/README.md)). π0.5, a second VLA, is optional
 > ([roadmap](#roadmap)).
 
 **Contents:** [Highlights](#highlights) · [The project](#the-project) ·
@@ -125,11 +127,16 @@ Training seed 2, recording seed 0, the first take, on the fixed bench (D-040).</
   layouts and those trained through ours 85-88% (D-069). Of the failed episodes 71% through
   ours and 91% through NVIDIA's went wrong first in that walk; no robot fell, and the
   controllers leave the expert's range about as often in solved episodes (D-070).
+- **Fixing that phase raises success.** 1,000 short clips of the expert correcting GR00T's typical wrong
+  stops, added to the same demonstrations, take GR00T from 68.3% to 76.3% of 232 unused test layouts: 8.0
+  points more (95% interval 4.2 to 11.7), with 5.2 and 10.8 points for the two training seeds (D-090).
+  Stops in the wrong place fell from 211 to 66 of 928 episodes; 199 of the 220 failures left come after
+  an arm is raised (D-091). More data of any kind is not ruled out as part of the cause (D-086).
 - **Evaluated like a study, not a demo.** Three training seeds per controller configuration
   (the VLA runs of stage 4 are one seed each), development
   seeds for choices and frozen test seeds reported in full for every candidate recipe (one
   problem first seen there led to D-024), 95% Wilson intervals, and result files stamped with
-  their commit, code hash, package versions and GPU. 78 decisions are logged with what each one
+  their commit, code hash, package versions and GPU. 91 decisions are logged with what each one
   cost.
 - **Debugged in the open.** Four problems were found and fixed on the way (slow walking, falls at
   full arm ranges, too short a history, lost turning), each traced to its cause with an
@@ -573,6 +580,7 @@ docstring; times on the RTX 4070):
 | 3 | Pick-and-place task, scripted expert, rendered demonstrations ([results](../results/stage3/README.md)) | done |
 | 4 | VLA fine-tuning (GR00T N1.6) and closed-loop evaluation ([results](../results/stage4/README.md)) | done |
 | 5 | Failure attribution study and controller comparison against NVIDIA's controller ([results](../results/stage5/README.md)) | done |
+| after 5 | Teaching GR00T to correct a bad stop at the table ([results](../results/walk_fix/README.md)) | done |
 | later | π0.5 as a second VLA, moved from stage 4 (D-065) | optional |
 
 The full plan: [docs/PROJECT_PLAN.md](PROJECT_PLAN.md).
