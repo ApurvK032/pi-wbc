@@ -118,6 +118,8 @@ def small_dataset(root: Path, seeds: list[int], clip) -> tuple[Path, Path]:
         (out / f"videos/chunk-000/{E.VIDEO_KEY}/episode_{i:06d}.mp4").write_bytes(b"video %d" % i)
         rows.append({"episode_index": i, "seed": seed, "length": n, "steps": n, "clip": clip,
                      "hand": H.hand_of(lay), "instruction": lay.instruction})  # fmt: skip
+        if clip is None:  # as the demonstrations were exported, before there were clips (D-048)
+            del rows[-1]["clip"]
         stats.append({"episode_index": i, "stats": {"action": E.numeric_stats(action)}})
         first += n
     info = {"total_chunks": 1, "total_tasks": len(tasks), "total_frames": first}

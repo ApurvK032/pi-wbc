@@ -42,7 +42,8 @@ def cue_of(episode: dict, recordings: Path | None, frame_step: int) -> dict:
     hand = episode["hand"]
     if episode["instruction"] != lay.instruction or hand != H.hand_of(lay):
         raise ValueError(f"seed {seed}: not the layout's instruction or the expert's hand")
-    when = HC.plan(seed, clip=episode["clip"] is not None)
+    # the demonstrations were exported before there were clips, so theirs have no such entry
+    when = HC.plan(seed, clip=episode.get("clip") is not None)
     if when is None:
         return {"frame": None, "hand": None, "distance": None}
     if np.isinf(when):
