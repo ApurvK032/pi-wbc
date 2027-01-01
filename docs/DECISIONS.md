@@ -104,6 +104,7 @@ items at the [end](#open-items)):
 | [D-092](#d-092-why-gr00t-knocks-other-objects-over-the-check-and-how-it-will-be-read-2026-12-31) | Why GR00T knocks other objects over: the check, and how it will be read | 2026-12-31 |
 | [D-093](#d-093-gr00t-does-not-know-which-hand-to-use-and-it-copied-the-experts-bad-withdrawal-2026-12-31) | GR00T does not know which hand to use, and it copied the expert's bad withdrawal | 2026-12-31 |
 | [D-094](#d-094-the-camera-test-can-the-picture-show-which-hand-to-use-and-how-it-will-be-read-2027-01-01) | The camera test: can the picture show which hand to use, and how it will be read | 2027-01-01 |
+| [D-095](#d-095-the-camera-test-passed-the-picture-shows-which-hand-to-use-and-gr00t-ignores-a-hand-named-in-words-2027-01-01) | The camera test passed: the picture shows which hand to use, and GR00T ignores a hand named in words | 2027-01-01 |
 
 ## D-001: Robot is the Unitree G1, 29 DoF (2026-10-28)
 
@@ -3199,6 +3200,39 @@ items at the [end](#open-items)):
   0.6 m. Real features may be harder or easier. All steps ran on a laptop with stand-ins
   for the renderer and GR00T; neither was run for real. The job first does 64 pictures of each set and stops if anything is wrong.
 - **Cost:** one job on a 48 GB GPU, about an hour by a rough guess (limit 3 hours), and some GB of pictures on scratch storage.
+
+## D-095: The camera test passed: the picture shows which hand to use, and GR00T ignores a hand named in words (2027-01-01)
+
+- **What:** D-094's job, read by its rule: **PASS**. The instruction does **not** already steer the hand.
+
+  | 757 pairs from each distance | 0.6 m | 1.0 m | 1.25 m | 1.5 m |
+  |---|---|---|---|---|
+  | Right, from the picture (95% interval) | 92.5% (91.1 to 93.7) | 91.9% (90.6 to 93.2) | **90.5%** (89.1 to 91.9) | 87.4% (85.8 to 89.0) |
+  | Right, from the features after the language model | 89.5% | 89.3% | 86.9% | 82.1% |
+  | Right, from position, heading and distance alone | 50% | 50% | 50% | 50% |
+  | Ordinary layouts, from the picture, balanced | 90.3% | 88.9% | 85.2% | 83.8% |
+
+  - **Control:** 92.7% on the 637 pairs from 0.6 m with every object in the picture (80% was asked).
+  - **PASS:** 90.5% at 1.25 m (80% was asked), 40.5 points above position alone (39.1 to 41.9).
+- **Where it is wrong:** near the rule's threshold. On ordinary layouts at 1.25 m it is right in 45% of the 107 with less than 1 cm to
+  spare, 72% of the 112 with 1 to 2 cm, and 99% of the 356 with 8 cm or more.
+- **What its mistakes would cost:** with D-093's success by room (86, 72 and 35%), the 1,000 ordinary layouts give 85.0% with the
+  expert's rule, 82.9% with the hand read from the picture at 1.25 m and 79.0% with always the right hand. This assumes that room alone
+  decides success and that GR00T does as it is told, so it only compares the rules; it does not predict a result.
+- **The instruction:** "with your right hand" against "with your left hand" turns run 8 by 0.003 rad/s and run 9 by 0.004, under 1% of the
+  expert's 0.478 (a quarter was asked). Naming another object turns them by 0.25 and 0.24 toward it, so this way of asking does
+  move them; the words about the hand do not. No demonstration ever named a hand.
+- **What it does not show:** that GR00T will use what its picture holds, or follow a hand once it is taught to. The
+  classifier got 35,168 pictures with the answer and the target's identity. The pictures are of still robots in postures from the expert's walks.
+  The position classifier says nothing on ordinary layouts: it learned from pairs, where position never helps, and answers "right" every time.
+- **What follows, as D-094 fixed it:** the hand goes into the existing demonstrations' instructions, from a point in the walk on, and two models
+  are trained. New test layouts are set aside before that.
+- **Checked:** the verdict was worked out again on a laptop from the copied answers, with the same numbers, and the contact sheet
+  ([pictures](../results/walk_fix/hand_gate/sheet-pairs.png)) was looked at: one object moves in each pair and nothing else.
+  The scenes, made again on the laptop, are the cluster's up to rounding in the last digit, with the same hands.
+- **A failed first try:** the first job stopped after five minutes because its container could not see the models on scratch storage.
+  The second one was told where they are, and the job script now does this itself; that change has not run on the cluster yet.
+- **Cost:** 70 minutes on one A40, and 5 minutes for the first try. Files: [results/walk_fix/hand_gate/](../results/walk_fix/hand_gate/).
 
 ## Open items
 
