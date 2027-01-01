@@ -3136,7 +3136,7 @@ items at the [end](#open-items)):
 - **The choice of hand, looked at afterwards.** The expert works with its right hand unless there is under 12 cm of
   room beside the target on that side and more on the other (D-041). GR00T does not follow this. It uses its left hand
   in 26%, 26% and 29% of episodes when 0, 1 and 2 objects stand to the right of the target, where the rule gives 48%,
-  18% and 12% (2,000 layouts). In 786 of 1,889 episodes it uses the other hand than the expert would.
+  18% and 12% (layouts 40000-41999; on the layouts of these very episodes it gives 54%, 19% and 13%). In 786 of 1,889 episodes it uses the other hand than the expert would.
 
   | Runs 8 and 9 | The expert's hand | The other hand | Difference on layouts that saw both (95% interval) |
   |---|---|---|---|
@@ -3146,8 +3146,13 @@ items at the [end](#open-items)):
   Runs 2 and 6 show the same: +12.8 (4.3 to 21.4) and +9.5 (-0.1 to 19.0). The test layouts agree, with a smaller
   difference. At the combined 16.5 points, always using the expert's hand would be worth about 7 points, and
   about 4 by the test layouts alone.
-- **The hand is chosen by the walk.** The two hands' spots are 35 cm apart, and after the expert's walk-up GR00T used the
-  expert's hand in all 1,018 episodes that raised an arm (D-069's runs).
+- **The hand goes with where the walk stops.** The two hands' spots are 35 cm apart. On validation, runs 8 and 9 raised
+  the arm whose spot was nearer in all 982 episodes that raised one. This does not show which was settled first. An
+  earlier version of this entry gave D-069's hand-over as the evidence (the expert's hand in 1,018 of 1,018). That was
+  wrong: GR00T takes over there only after the expert's arm has begun to rise.
+- **Room on the side of the hand it used** (1,889 episodes): with 12 cm or more 86% are solved and 2.8% knock another
+  object in the reach; with 8 to 12 cm 72% and 12.0%; with less than 8 cm 35% and 5.4%, and there missed grasps (23%) and
+  time-outs (22%) lead.
 - **The correction clips did not teach it.** 581 of the 1,000 started nearer to the other hand's spot and moved
   over to the right one, yet the other hand is used as often as before (42% and 42%). Where the new models
   corrected a wrong stop themselves, they ended at the expert's hand's spot in 36 of 62 cases. So more clips
