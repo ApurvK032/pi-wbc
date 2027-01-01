@@ -4,7 +4,7 @@ The corrections helped: 8.0 points more solved on the test layouts (95% interval
 the pilot in D-080. The pilot said stop; D-081 has its result and the rule of a second one,
 which passed (D-082). D-083 to D-085 check the training data's design before it is made, and D-086 says what
 was made. D-087 fixes how the new models are compared with the old ones, before they exist. D-089 has the validation's
-result and D-090 the test's.
+result, D-090 the test's and D-091 how the walk changed.
 
 | File | What it holds | Made by |
 |---|---|---|
@@ -16,6 +16,7 @@ result and D-090 the test's.
 | [corrections-sampler.json](corrections-sampler.json) | What each training will draw | [groot_sampler_trace.py](../../scripts/groot_sampler_trace.py), on the cluster, commit 4b6b29a |
 | [wrong_stops.json](wrong_stops.json) | The 173 stops through our controller that were never corrected and had a raised arm, as places relative to the target, with GR00T's lean | [wrong_stops.py](../../scripts/wrong_stops.py) |
 | [validation/](validation/) | Runs 8 and 9 on the validation layouts, two passes each, with where they stood when an arm rose | [groot_closed_loop.sbatch](../../msi/jobs/groot_closed_loop.sbatch), on the cluster, commit 4b6b29a |
-| [validation.json](validation.json) | The comparison with runs 2 and 6 and its verdict. The count of wrong stops covers only runs 2 and 6 so far | [walk_fix_compare.py](../../scripts/walk_fix_compare.py) |
+| [validation.json](validation.json) | The comparison with runs 2 and 6 and its verdict. | [walk_fix_compare.py](../../scripts/walk_fix_compare.py) |
 | [test/](test/) | Runs 2, 8, 6 and 9 on the test layouts, two passes each | [groot_closed_loop.sbatch](../../msi/jobs/groot_closed_loop.sbatch), on the cluster, commit 4b6b29a |
 | [test.json](test.json) | The final comparison and its verdict | [walk_fix_compare.py](../../scripts/walk_fix_compare.py) |
+| [validation-stalls.json.gz](validation-stalls.json.gz), [test-stalls.json.gz](test-stalls.json.gz) | Where and when each robot of those passes first stopped in the wrong place, as in stalls.json.gz | [walk_fix_stalls.py](../../scripts/walk_fix_stalls.py), on the cluster, commit ba6f02d |

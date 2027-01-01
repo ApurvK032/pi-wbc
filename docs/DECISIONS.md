@@ -3077,6 +3077,26 @@ items at the [end](#open-items)):
 - **Cost:** one job of about 6.5 h; all eight passes ran on the same A40 node, from commit 4b6b29a. Files:
   [results/walk_fix/](../results/walk_fix/).
 
+## D-091: The gain came from the walk: wrong stops fell from 23% to 7%, so what is left is the arm's work (2026-12-31)
+
+- **What:** D-079's count of stops in the wrong place, now made for the new models as well, from the per-step state on the
+  cluster. It explains D-090 and decides nothing. On the test layouts, 464 episodes per model:
+
+  | | Run 2 | Run 8 | Run 6 | Run 9 | Before, after (of 928) | Difference in points (95%) |
+  |---|---:|---:|---:|---:|---|---|
+  | stopped in the wrong place | 100 | 43 | 111 | 23 | 211, 66 | -15.6 (-19.6 to -11.7) |
+  | and raised an arm there | 77 | 18 | 85 | 15 | 162, 33 | -13.9 (-17.3 to -10.6) |
+  | failed before an arm rose | 12 | 15 | 7 | 6 | 19, 21 | +0.2 (-1.3 to 1.7) |
+  | failed after an arm rose | 138 | 111 | 137 | 88 | 275, 199 | -8.2 (-12.0 to -4.5) |
+
+  The first two rows are what the corrections were made for. The validation layouts agree: 217 wrong stops of 1,024
+  before, 63 after.
+- **Why success rose by 8 points and not by 14:** a good stop doesn't finish the job. With an arm raised within 6 cm
+  to the side of the spot, the old models solved 572 of 732 (78%) and the new ones 681 of 856 (80%).
+- **What is left:** 199 of the 220 failures come after an arm rose, about half of them another object knocked over. Another walk
+  correction could win little; the next step should be about the reach and the grasp.
+- **Cost:** seconds on a login node, no GPU. Files: [results/walk_fix/](../results/walk_fix/).
+
 ## Open items
 
 - The stage 1 design ([STAGE1_DESIGN.md](STAGE1_DESIGN.md)) was accepted on 2026-10-29
